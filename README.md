@@ -1,0 +1,20 @@
+# Dự án Tương Tác Mạng Xã Hội (tuongtac)
+
+Trang web dịch vụ Marketing & Seeding đa kênh lấy cảm hứng từ LikeVietNam.Net.
+
+## Danh sách file
+- `index.html`: Trang chủ, Các tính năng, Đặt đơn chọn cảm xúc (Thích, Yêu thích, Thương thương, Haha, Wow, Buồn, Phẫn nộ, Mix), Hồ sơ & Thống kê 9 loại tiền tệ, Quản lý đơn hàng & Lịch sử nạp tiền, Đăng nhập/Đăng ký lưu `localStorage`.
+- `tang-like.html`: Trang chi tiết dịch vụ Tăng Like Bài Viết Facebook.
+- `README.md`: Hướng dẫn dự án.
+- `.gitignore`: Cấu hình loại trừ file hệ thống cho Git.
+
+## Cách đẩy lên GitHub (https://github.com/lytaothoc1503/tuongtac)
+Mở Terminal ngay trong VS Code (phím tắt `Ctrl + ~`) và chạy lần lượt:
+
+```bash
+git init -b main
+git add .
+git commit -m "feat: upload tuongtac web source"
+git remote add origin https://github.com/lytaothoc1503/tuongtac.git
+git push -u origin main
+```
