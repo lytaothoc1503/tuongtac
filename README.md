@@ -1,34 +1,86 @@
-# Dự án Tương Tác Mạng Xã Hội (tuongtac)
+# Nhật Tinh Ngao — SMM Panel
 
-Trang web dịch vụ Marketing & Seeding đa kênh mang thương hiệu **Nhật Tinh Ngao**.
+Website Marketing & Seeding đa kênh + Backend Node.js (Express + SQLite) vận hành thực tế.
 
-## Tính năng mới
-- Chế độ tối giản (nút thu gọn trên topbar, mặc định bật)
-- Lưu / mở / xoá đơn nháp (`localStorage`)
-- Đặt lại nhanh từ lịch sử đơn hàng
-- **Đăng nhập / Đăng ký qua Supabase Auth** (project `webmoi`) + bảng `ntn_profiles` lưu số dư
-
-## Supabase
-- URL: `https://hkfprewiprdztmdcoxzz.supabase.co`
-- Client: `js/supabase-auth.js` (anon key công khai)
-- Bảng: `public.ntn_profiles` (RLS theo `auth.uid()`)
-- Đăng nhập chỉ qua Supabase Auth (đã bỏ tài khoản demo offline)
-- Role quản trị lấy từ `app_metadata.role = admin`
-
-## Danh sách file
-- `index.html`: Trang chủ, Các tính năng, Đặt đơn chọn cảm xúc (Thích, Yêu thích, Thương thương, Haha, Wow, Buồn, Phẫn nộ, Mix), Hồ sơ & Thống kê 9 loại tiền tệ, Quản lý đơn hàng & Lịch sử nạp tiền, Đăng nhập/Đăng ký lưu `localStorage` (mật khẩu chỉ lưu dạng hash).
-- `tang-like.html`: Trang chi tiết dịch vụ Tăng Like Bài Viết Facebook.
-- `assets/hero-bg.jpg`: Ảnh chính / nền hero.
-- `README.md`: Hướng dẫn dự án.
-- `.gitignore`: Cấu hình loại trừ file hệ thống cho Git.
-
-## Cách đẩy lên GitHub (https://github.com/lytaothoc1503/tuongtac)
-Mở Terminal ngay trong VS Code (phím tắt `Ctrl + ~`) và chạy lần lượt:
+## Chạy nhanh (localhost)
 
 ```bash
-git init -b main
-git add .
-git commit -m "feat: upload tuongtac web source"
-git remote add origin https://github.com/lytaothoc1503/tuongtac.git
-git push -u origin main
+cp .env.example .env
+npm install
+npm start
 ```
+
+Mở http://localhost:3000
+
+Tài khoản admin demo (seed sẵn):
+
+- Username: `phatloc89`
+- Password: `demo123456`
+
+`SMM_MOCK_MODE=true` (mặc định trong `.env`) giả lập SMM API V2 để test đủ luồng mà không cần API Key nguồn sỉ.
+
+## Scripts
+
+| Lệnh | Mô tả |
+|------|--------|
+| `npm start` | Chạy server production-like |
+| `npm run dev` | Chạy với `--watch` |
+| `npm run seed` | Xoá DB và seed lại dữ liệu mẫu |
+
+## Cấu trúc Backend
+
+```
+server/
+  index.js              # Express + static frontend + routes + cron
+  db.js                 # SQLite schema + seed
+  seed/services.js      # Catalog dịch vụ khớp UI
+  middleware/auth.js    # JWT
+  services/pricing.js   # Chiết khấu / thưởng mốc / từ khóa cấm
+  services/smmProvider.js
+  jobs/orderSyncCron.js # Đồng bộ trạng thái đơn mỗi 2 phút
+  routes/
+    auth.js account.js services.js orders.js
+    payments.js resellerApiV2.js tickets.js
+    affiliate.js admin.js
+js/api-client.js        # Client JWT gọi REST API
+```
+
+## API chính
+
+- `POST /api/auth/register` · `POST /api/auth/login` · `GET /api/auth/me`
+- `GET /api/services` · `POST /api/orders` · `POST /api/orders/:code/cancel` · `POST /api/orders/:code/refill`
+- `GET /api/payments/vietqr-info` · `POST /api/payments/demo-topup` · `POST /api/webhooks/sepay`
+- `POST /api/v2` (Reseller API V2: `services|add|status|balance|refill|cancel`)
+- `GET/POST /api/tickets*` · `/api/affiliate*` · `/api/admin*` (cần `is_admin=1`)
+
+## Cấu hình nguồn sỉ & SePay
+
+Trong `.env`:
+
+```env
+SMM_MOCK_MODE=false
+UPSTREAM_API_URL=https://your-provider.com/api/v2
+UPSTREAM_API_KEY=your_upstream_key
+
+BANK_ID=MB
+BANK_ACCOUNT_NO=0123456789
+BANK_ACCOUNT_NAME=NHAT TINH NGAO
+SEPAY_WEBHOOK_SECRET=your_sepay_secret
+ALLOW_DEMO_TOPUP=false
+```
+
+Webhook SePay: trỏ về `POST https://<domain>/api/webhooks/sepay`  
+Header: `Authorization: Apikey <SEPAY_WEBHOOK_SECRET>`  
+Nội dung CK cần có: `TUONGTAC <username>`
+
+## Frontend
+
+Giữ nguyên UI trong `index.html` (Sáng/Tối, cảm xúc, đặt nhiều link, responsive).  
+Tầng dữ liệu dùng `js/api-client.js` (JWT). `localStorage` chỉ còn theme / currency / JWT.
+
+## Files chính
+
+- `index.html`, `tang-like.html`
+- `js/api-client.js`, `js/supabase-auth.js` (tuỳ chọn)
+- `assets/hero-bg.jpg`
+- `server/*`, `package.json`, `.env.example`

@@ -11,6 +11,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/supabase-auth.js"></script>
+  <script src="js/api-client.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -1267,10 +1268,10 @@
               <!-- LOGIN FORM -->
               <form id="loginForm" class="space-y-4">
                 <div class="space-y-1.5">
-                  <label for="loginUsername" class="text-xs font-bold text-slate-700 dark:text-slate-200">Email đăng nhập (Supabase)</label>
+                  <label for="loginUsername" class="text-xs font-bold text-slate-700 dark:text-slate-200">Email / Username</label>
                   <div class="relative">
                     <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                    <input id="loginUsername" type="email" required autocomplete="username" placeholder="email@domain.com"
+                    <input id="loginUsername" type="text" required autocomplete="username" placeholder="phatloc89 hoặc email@domain.com"
                       class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 transition" />
                   </div>
                 </div>
@@ -1508,8 +1509,8 @@
           </div>
 
           <div class="space-y-1">
-            <label for="mLoginUser" class="text-xs font-bold text-slate-700 dark:text-slate-200">Email (Supabase Auth)</label>
-            <input id="mLoginUser" type="email" required autocomplete="username" placeholder="email@domain.com"
+            <label for="mLoginUser" class="text-xs font-bold text-slate-700 dark:text-slate-200">Email / Username</label>
+            <input id="mLoginUser" type="text" required autocomplete="username" placeholder="phatloc89 hoặc email@domain.com"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm outline-none focus:border-blue-500" />
             <p id="mLoginUserErr" class="hidden text-[11px] font-semibold text-rose-600"></p>
           </div>
@@ -1648,6 +1649,8 @@
             <strong id="rcSumTotal" class="text-lg font-black text-emerald-600 dark:text-emerald-400">500.000 ₫</strong>
           </div>
         </div>
+
+        <div id="vietqrPreviewBox" class="hidden rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-800/60 p-4"></div>
 
         <div class="flex items-center justify-end gap-2 pt-1">
           <button type="button" data-close-dialog="rechargeDialogModal" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">Hủy</button>
@@ -2147,6 +2150,7 @@
         isLocalDemo: false,
         isAdmin: false,
         supabaseId: null,
+        apiKey: '',
         username: '',
         email: '',
         role: 'Thành viên',
@@ -3231,7 +3235,7 @@
       document.getElementById('orderQtyInput').addEventListener('input', updateOrderTotal);
       document.getElementById('orderMultiTextarea').addEventListener('input', updateOrderTotal);
 
-      document.getElementById('quickOrderForm').addEventListener('submit', e => {
+      document.getElementById('quickOrderForm').addEventListener('submit', async e => {
         e.preventDefault();
         const multi = document.getElementById('orderMultiToggle').checked;
         const links = multi
@@ -3269,17 +3273,18 @@
           );
           return;
         }
-        state.user.balance = +(state.user.balance - total).toFixed(2);
         const chosenRxs = state.orderServiceMode === 'direct_metric'
           ? []
-          : (state.orderSelectedRxs.length ? [...state.orderSelectedRxs] : [sv.defaultRx]);
-        if (typeof window.__lvRecordQuickOrders === 'function') {
-          window.__lvRecordQuickOrders(sv, links, qty, +(total / links.length).toFixed(2), chosenRxs);
-        } else {
-          renderAuthUI();
+          : (state.orderSelectedRxs.length ? [...state.orderSelectedRxs] : [sv.defaultRx]).filter(Boolean);
+        try {
+          if (typeof window.__lvRecordQuickOrders === 'function') {
+            await window.__lvRecordQuickOrders(sv, links, qty, +(total / links.length).toFixed(2), chosenRxs);
+          }
+          const rxNames = chosenRxs.length ? chosenRxs.map(r => REACTION_META[r] ? REACTION_META[r].label : r).join(', ') : state.orderDirectBadge;
+          showToast(`Đã tạo ${links.length} đơn SV${sv.id} [${rxNames}] (${qty} lượt) thành công!`, 'success');
+        } catch (_) {
+          // error toast already shown by API helper
         }
-        const rxNames = chosenRxs.length ? chosenRxs.map(r => REACTION_META[r] ? REACTION_META[r].label : r).join(', ') : state.orderDirectBadge;
-        showToast(`Đã tạo ${links.length} đơn SV${sv.id} [${rxNames}] (${qty} lượt) thành công!`, 'success');
       });
 
       // Login & Register handlers
@@ -3302,23 +3307,24 @@
         e.preventDefault();
         const email = document.getElementById('loginUsername').value.trim();
         const password = document.getElementById('loginPassword').value;
-        if (!window.NTNAuth || !NTNAuth.ready) {
-          showToast('Chưa kết nối được Supabase Auth.', 'error');
+        if (!window.ApiClient) {
+          showToast('ApiClient chưa sẵn sàng.', 'error');
           return;
         }
-        showToast('Đang đăng nhập qua Supabase…', 'info');
-        const { error, profile, data } = await NTNAuth.signInWithEmailPassword(email, password);
-        if (error) {
-          showToast(error.message || 'Đăng nhập Supabase thất bại.', 'error');
-          return;
+        showToast('Đang đăng nhập…', 'info');
+        try {
+          const data = await ApiClient.login({ username: email, email, password });
+          applyBackendUser(data.user);
+          await refreshOrdersAndDepositsFromApi();
+          navigateTo('home');
+          showToast(`Đăng nhập thành công! Xin chào ${state.user.username}.`, 'success');
+        } catch (err) {
+          showToast(err.message || 'Đăng nhập thất bại.', 'error');
         }
-        applyAuthProfile(profile, data && data.user);
-        navigateTo('home');
-        showToast(`Đăng nhập Supabase thành công! Xin chào ${state.user.username}.`, 'success');
       });
 
       document.getElementById('googleLoginBtn').addEventListener('click', () => {
-        showToast('Google OAuth chưa cấu hình trên Supabase. Dùng email/mật khẩu.', 'info');
+        showToast('Google OAuth chưa cấu hình. Dùng email/mật khẩu backend.', 'info');
       });
 
       document.getElementById('registerForm').addEventListener('submit', async e => {
@@ -3331,22 +3337,19 @@
           showToast('Mật khẩu xác nhận không khớp!', 'error');
           return;
         }
-        if (!window.NTNAuth || !NTNAuth.ready) {
-          showToast('Chưa kết nối được Supabase Auth.', 'error');
+        if (!window.ApiClient) {
+          showToast('ApiClient chưa sẵn sàng.', 'error');
           return;
         }
-        const { error, profile, data, needsConfirm } = await NTNAuth.signUpWithEmailPassword(u, email, p1);
-        if (error) {
-          showToast(error.message || 'Đăng ký Supabase thất bại.', 'error');
-          return;
+        try {
+          const data = await ApiClient.register({ username: u, email, password: p1 });
+          applyBackendUser(data.user);
+          await refreshOrdersAndDepositsFromApi();
+          navigateTo('home');
+          showToast(`Đăng ký thành công! Xin chào ${state.user.username}.`, 'success');
+        } catch (err) {
+          showToast(err.message || 'Đăng ký thất bại.', 'error');
         }
-        if (needsConfirm) {
-          showToast('Đăng ký thành công. Hãy xác nhận email rồi đăng nhập.', 'info');
-          return;
-        }
-        applyAuthProfile(profile, data && data.user);
-        navigateTo('home');
-        showToast(`Đăng ký Supabase thành công! Xin chào ${state.user.username}.`, 'success');
       });
 
       // Global Search Modal
@@ -3665,6 +3668,29 @@
           if (!state.user.isLoggedIn) {
             showToast(`Đăng nhập để tham gia ${name}!`, 'info');
             navigateTo('login');
+          } else if (name === 'Tiếp thị liên kết' && window.ApiClient && ApiClient.getToken()) {
+            ApiClient.affiliateMe().then((data) => {
+              const bal = Number(data.affiliate_balance || 0).toLocaleString('vi-VN');
+              const refs = (data.referrals || []).length;
+              openModal(
+                name,
+                `<p class="text-xs leading-relaxed">Tài khoản <b>${state.user.username}</b> — ví Affiliate: <b class="text-emerald-600">${bal} ₫</b> · F1: <b>${refs}</b></p>
+                 <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
+                   <div>• Link giới thiệu: <code class="font-bold text-emerald-700 dark:text-emerald-300">https://nhattinhngao.com/?ref=${state.user.username}</code></div>
+                   <div>• Hoa hồng 10% mỗi lần F1 nạp tiền (cộng tự động).</div>
+                   <div>• Rút về ví chính (+2%) hoặc ngân hàng qua API <code>/api/affiliate/withdraw</code>.</div>
+                 </div>`
+              );
+            }).catch(() => {
+              openModal(
+                name,
+                `<p class="text-xs leading-relaxed">Tài khoản <b>${state.user.username}</b> đã sẵn sàng tham gia <b>${name}</b>.</p>
+                 <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs space-y-1">
+                   <div>• Link giới thiệu: <code class="font-bold text-emerald-700 dark:text-emerald-300">https://nhattinhngao.com/?ref=${state.user.username}</code></div>
+                   <div>• Hoa hồng cộng tự động về ví và rút về ngân hàng 24/7.</div>
+                 </div>`
+              );
+            });
           } else {
             openModal(
               name,
@@ -3718,15 +3744,27 @@
         const topupBtn = e.target.closest('[data-topup]');
         if (topupBtn) {
           const add = Number(topupBtn.getAttribute('data-topup')) || 0;
-          state.user.isLoggedIn = true;
-          state.user.balance = +(state.user.balance + add).toFixed(2);
-          renderAuthUI();
-          closeModal();
-          showToast(`Đã nạp +${formatVND(add)} vào ví ${state.user.username}!`, 'success');
+          if (!state.user.isLoggedIn || !window.ApiClient || !ApiClient.getToken()) {
+            showToast('Vui lòng đăng nhập trước khi nạp thử.', 'info');
+            return;
+          }
+          (async () => {
+            try {
+              const data = await ApiClient.demoTopup({ amount: add, method: 'Nạp thử Demo' });
+              state.user.balance = Number(data.balance);
+              state.user.monthlyDeposit = Number(data.monthly_deposit);
+              await refreshOrdersAndDepositsFromApi();
+              closeModal();
+              showToast(`Đã nạp +${formatVND(data.received || add)} vào ví ${state.user.username}!`, 'success');
+            } catch (err) {
+              showToast(err.message || 'Nạp thử thất bại.', 'error');
+            }
+          })();
           return;
         }
 
         if (e.target.closest('[data-action="do-logout"]')) {
+          if (window.ApiClient) ApiClient.logout();
           if (window.NTNAuth && NTNAuth.ready && !state.user.isLocalDemo) {
             NTNAuth.signOut().catch(() => {});
           }
@@ -3734,13 +3772,17 @@
           state.user.isLocalDemo = false;
           state.user.isAdmin = false;
           state.user.supabaseId = null;
+          state.user.apiKey = '';
           state.user.username = '';
           state.user.email = '';
           state.user.role = 'Thành viên';
           state.user.balance = 0;
           state.user.monthlyDeposit = 0;
+          myOrdersDB = [];
+          myDepositsDB = [];
           safeSetJSON(STORAGE_KEYS.session, null);
           syncExtendedAuthAndStats();
+          renderMyOrdersAndDeposits();
           showToast('Đã đăng xuất khỏi tài khoản.', 'info');
           return;
         }
@@ -3786,8 +3828,27 @@
         }
 
         if (e.target.id === 'sendSupportTicketBtn') {
-          closeModal();
-          showToast('Đã gửi Ticket hỗ trợ! CSKH sẽ phản hồi trong ít phút.', 'success');
+          const msgEl = document.getElementById('supportMsgInp');
+          const message = msgEl ? msgEl.value.trim() : '';
+          if (!message) {
+            showToast('Vui lòng nhập nội dung cần hỗ trợ.', 'error');
+            return;
+          }
+          if (!window.ApiClient || !ApiClient.getToken() || !state.user.isLoggedIn) {
+            showToast('Vui lòng đăng nhập để gửi Ticket.', 'error');
+            return;
+          }
+          const orderMatch = message.match(/#?HL\d+/i);
+          ApiClient.createTicket({
+            subject: 'Hỗ trợ từ popup CSKH',
+            message: message,
+            order_code: orderMatch ? (orderMatch[0].startsWith('#') ? orderMatch[0] : '#' + orderMatch[0]) : null
+          }).then(() => {
+            closeModal();
+            showToast('Đã gửi Ticket hỗ trợ! CSKH sẽ phản hồi trong ít phút.', 'success');
+          }).catch((err) => {
+            showToast((err && err.message) || 'Không gửi được Ticket.', 'error');
+          });
           return;
         }
 
@@ -3951,11 +4012,63 @@
       }
 
       function isAdminUser(user) {
-        const role = user && user.app_metadata && user.app_metadata.role;
-        return String(role || '').toLowerCase() === 'admin';
+        if (!user) return false;
+        if (user.is_admin || user.isAdmin) return true;
+        const role = user.app_metadata && user.app_metadata.role;
+        return String(role || user.role || '').toLowerCase() === 'admin' || String(user.role || '') === 'Quản trị viên';
+      }
+
+      function applyBackendUser(user) {
+        if (!user) return;
+        state.user.isLoggedIn = true;
+        state.user.isLocalDemo = false;
+        state.user.isAdmin = isAdminUser(user);
+        state.user.supabaseId = null;
+        state.user.apiKey = user.api_key || state.user.apiKey || '';
+        state.user.username = user.username || '';
+        state.user.email = user.email || '';
+        state.user.balance = Number(user.balance != null ? user.balance : 0) || 0;
+        state.user.monthlyDeposit = Number(user.monthly_deposit != null ? user.monthly_deposit : (user.monthlyDeposit || 0)) || 0;
+        state.user.role = state.user.isAdmin ? 'Quản trị viên' : (user.role || getTierInfo(state.user.monthlyDeposit).name);
+        safeSetJSON(STORAGE_KEYS.session, state.user.username);
+        syncExtendedAuthAndStats();
+      }
+
+      async function refreshOrdersAndDepositsFromApi() {
+        if (!window.ApiClient || !ApiClient.getToken() || !state.user.isLoggedIn) return;
+        try {
+          const [oRes, dRes] = await Promise.all([
+            ApiClient.listOrders({ status: 'all' }),
+            ApiClient.listDeposits()
+          ]);
+          myOrdersDB = (oRes.orders || []).map(o => ({
+            code: o.code,
+            serviceId: o.serviceId || o.service_code,
+            service: o.service || o.service_name,
+            link: o.link,
+            qty: o.qty || o.quantity,
+            cost: o.cost != null ? o.cost : o.total_cost,
+            status: o.status,
+            warranty: !!(o.warranty || o.has_warranty),
+            rxs: o.rxs || []
+          }));
+          myDepositsDB = (dRes.deposits || []).map(d => ({
+            time: d.time || d.created_at,
+            method: d.method,
+            amount: d.amount,
+            bonus: d.bonus,
+            received: d.received
+          }));
+          if (typeof oRes.balance === 'number') state.user.balance = oRes.balance;
+          renderMyOrdersAndDeposits();
+          syncExtendedAuthAndStats();
+        } catch (err) {
+          console.warn('[ApiClient] refresh orders/deposits failed', err);
+        }
       }
 
       function applyAuthProfile(profile, user) {
+        // Legacy Supabase path (optional fallback)
         state.user.isLoggedIn = true;
         state.user.isLocalDemo = false;
         state.user.isAdmin = isAdminUser(user);
@@ -4371,26 +4484,38 @@
           localStorage.removeItem(STORAGE_KEYS.session);
         }
       } catch (e) {}
-      myOrdersDB = safeGetJSON(STORAGE_KEYS.orders, DEFAULT_SAMPLE_ORDERS);
-      myDepositsDB = safeGetJSON(STORAGE_KEYS.deposits, DEFAULT_SAMPLE_DEPOSITS);
+      myOrdersDB = [];
+      myDepositsDB = [];
       const savedCurr = safeGetJSON(STORAGE_KEYS.currency, 'VND');
       if (CURRENCIES[savedCurr]) {
         activeCurrency = savedCurr;
         document.getElementById('currencySelect').value = savedCurr;
       }
       const bootAuthSession = async () => {
+        if (window.ApiClient && ApiClient.getToken()) {
+          try {
+            const me = await ApiClient.me();
+            if (me && me.user) {
+              applyBackendUser(me.user);
+              await refreshOrdersAndDepositsFromApi();
+              return;
+            }
+          } catch (err) {
+            console.warn('[ApiClient] restore session failed', err);
+            ApiClient.clearToken();
+          }
+        }
+        // Optional Supabase fallback if JWT backend session missing
         if (window.NTNAuth && NTNAuth.ready) {
           try {
             const bundle = await NTNAuth.getSessionBundle();
             if (bundle.user) {
               applyAuthProfile(bundle.profile, bundle.user);
-              return;
             }
           } catch (err) {
             console.warn('[NTNAuth] restore session failed', err);
           }
         }
-        // Offline local session restore is disabled — require Supabase Auth
       };
 
       renderActivitySection();
@@ -4421,7 +4546,30 @@
 
       // Recharge Modal Listeners
       document.getElementById('rechargeAmountInp').addEventListener('input', updateRechargeSummary);
-      document.getElementById('rechargeDialogForm').addEventListener('submit', e => {
+      async function refreshVietQrPreview(amount) {
+        const box = document.getElementById('vietqrPreviewBox');
+        if (!box || !window.ApiClient || !state.user.isLoggedIn) return;
+        try {
+          const info = await ApiClient.vietqrInfo(amount);
+          box.classList.remove('hidden');
+          box.innerHTML = `
+            <div class="text-xs space-y-2">
+              <div class="font-bold text-slate-800 dark:text-slate-100">Chuyển khoản VietQR tự động</div>
+              <div class="text-slate-500">${info.bank_id} · ${info.account_no} · ${info.account_name}</div>
+              <div>Nội dung: <b class="text-emerald-700 dark:text-emerald-300">${info.transfer_content}</b></div>
+              <img src="${info.qr_image_url}" alt="VietQR" class="w-44 h-44 mx-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white" onerror="this.style.display='none'" />
+              <div class="text-[11px] text-slate-400">Hệ thống cộng tiền tự động qua webhook SePay khi nhận đúng nội dung.</div>
+            </div>`;
+        } catch (err) {
+          box.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('rechargeAmountInp').addEventListener('change', () => {
+        refreshVietQrPreview(Number(document.getElementById('rechargeAmountInp').value) || 0);
+      });
+
+      document.getElementById('rechargeDialogForm').addEventListener('submit', async e => {
         e.preventDefault();
         const amtInp = document.getElementById('rechargeAmountInp');
         const errEl = document.getElementById('rechargeAmountErr');
@@ -4434,28 +4582,27 @@
         }
         amtInp.classList.remove('field-error');
         errEl.classList.add('hidden');
+        if (!requireAuthOrOpenModal('nạp tiền')) return;
 
         const method = document.getElementById('rechargeMethodSel').value;
-        const rate = getMilestoneBonusRate(amt);
-        const bonus = Math.round(amt * rate);
-        const received = amt + bonus;
-
-        state.user.balance = +(state.user.balance + received).toFixed(2);
-        state.user.monthlyDeposit = +((state.user.monthlyDeposit || 0) + amt).toFixed(2);
-        persistCurrentAccount();
-
-        myDepositsDB.unshift({
-          time: nowFormatted(),
-          method,
-          amount: amt,
-          bonus,
-          received
-        });
-        safeSetJSON(STORAGE_KEYS.deposits, myDepositsDB);
-
-        closeDialogById('rechargeDialogModal');
-        syncExtendedAuthAndStats();
-        showToast(`Nạp thành công! Thực nhận +${convertMoney(received)} vào số dư.`, 'success');
+        try {
+          await refreshVietQrPreview(amt);
+          // Demo topup for localhost testing when ALLOW_DEMO_TOPUP=true
+          const data = await ApiClient.demoTopup({ amount: amt, method: method || 'Demo VietQR' });
+          state.user.balance = Number(data.balance);
+          state.user.monthlyDeposit = Number(data.monthly_deposit);
+          await refreshOrdersAndDepositsFromApi();
+          closeDialogById('rechargeDialogModal');
+          syncExtendedAuthAndStats();
+          showToast(`Nạp thành công! Thực nhận +${convertMoney(data.received)} vào số dư.`, 'success');
+        } catch (err) {
+          // If demo topup disabled, still show QR for manual transfer
+          if (String(err.message || '').includes('Demo topup')) {
+            showToast('Hãy chuyển khoản đúng nội dung VietQR. Hệ thống sẽ cộng tiền tự động.', 'info');
+            return;
+          }
+          showToast(err.message || 'Nạp tiền thất bại.', 'error');
+        }
       });
 
       // Bridge helpers for #view-order & #view-features
@@ -4466,23 +4613,28 @@
         const noTone = stripTones(low);
         return FORBIDDEN_KEYWORDS.find(kw => low.includes(kw) || noTone.includes(stripTones(kw))) || null;
       };
-      window.__lvRecordQuickOrders = (sv, links, qty, unitCost, chosenRxs) => {
-        persistCurrentAccount();
-        links.forEach(lk => {
-          myOrdersDB.unshift({
-            code: '#HL' + Math.floor(100000 + Math.random() * 900000),
-            serviceId: 'sv-' + sv.id,
-            service: `SV${sv.id} · ${sv.name}`,
-            link: lk,
-            qty,
-            cost: unitCost,
-            status: 'Đang chạy',
-            warranty: !!sv.warrantyBool,
-            rxs: chosenRxs
-          });
-        });
-        safeSetJSON(STORAGE_KEYS.orders, myOrdersDB);
-        syncExtendedAuthAndStats();
+      window.__lvRecordQuickOrders = async (sv, links, qty, unitCost, chosenRxs) => {
+        if (!window.ApiClient || !ApiClient.getToken()) {
+          showToast('Vui lòng đăng nhập để tạo đơn qua API.', 'error');
+          return;
+        }
+        try {
+          const payload = {
+            service_code: String(sv.code || ('SV' + sv.id)),
+            links,
+            quantity: qty,
+            rxs: chosenRxs || []
+          };
+          // Prefer exact seeded codes for FB reaction packs
+          if (/^\d+$/.test(String(sv.id))) payload.service_code = 'SV' + sv.id;
+          const data = await ApiClient.createOrder(payload);
+          if (typeof data.balance === 'number') state.user.balance = data.balance;
+          await refreshOrdersAndDepositsFromApi();
+          syncExtendedAuthAndStats();
+        } catch (err) {
+          showToast(err.message || 'Tạo đơn thất bại.', 'error');
+          throw err;
+        }
       };
 
       // Create Order Modal Listeners
@@ -4494,7 +4646,7 @@
       document.getElementById('coMultiRxChk').addEventListener('change', updateCreateOrderSummary);
       document.getElementById('coQtyInp').addEventListener('input', updateCreateOrderSummary);
 
-      document.getElementById('createOrderDialogForm').addEventListener('submit', e => {
+      document.getElementById('createOrderDialogForm').addEventListener('submit', async e => {
         e.preventDefault();
         const linkInp = document.getElementById('coLinkInp');
         const qtyInp = document.getElementById('coQtyInp');
@@ -4551,31 +4703,28 @@
           return;
         }
 
-        state.user.balance = +(state.user.balance - finalCost).toFixed(2);
-        persistCurrentAccount();
-
-        const newOrder = {
-          code: '#HL' + Math.floor(100000 + Math.random() * 900000),
-          serviceId: sv.id,
-          service: sv.name,
-          link,
-          qty,
-          cost: finalCost,
-          status: 'Đang chạy',
-          warranty: sv.warranty,
-          rxs: sv.rxMode === 'none' ? [] : [...modalCoSelectedRxs]
-        };
-        myOrdersDB.unshift(newOrder);
-        safeSetJSON(STORAGE_KEYS.orders, myOrdersDB);
-
-        linkInp.value = '';
-        noteInp.value = '';
-        closeDialogById('createOrderDialogModal');
-        syncExtendedAuthAndStats();
-        showToast(`Đã tạo đơn ${newOrder.code} (${sv.name}) thành công!`, 'success');
+        try {
+          const data = await ApiClient.createOrder({
+            service_code: sv.id,
+            links: [link],
+            quantity: qty,
+            rxs: sv.rxMode === 'none' ? [] : [...modalCoSelectedRxs],
+            note
+          });
+          if (typeof data.balance === 'number') state.user.balance = data.balance;
+          await refreshOrdersAndDepositsFromApi();
+          linkInp.value = '';
+          noteInp.value = '';
+          closeDialogById('createOrderDialogModal');
+          syncExtendedAuthAndStats();
+          const code = data.orders && data.orders[0] ? data.orders[0].code : '';
+          showToast(`Đã tạo đơn ${code} (${sv.name}) thành công!`, 'success');
+        } catch (err) {
+          showToast(err.message || 'Tạo đơn thất bại.', 'error');
+        }
       });
 
-      // Modal Auth Login & Register (Supabase)
+      // Modal Auth Login & Register (Backend JWT)
       document.getElementById('modalLoginForm').addEventListener('submit', async e => {
         e.preventDefault();
         const uInp = document.getElementById('mLoginUser');
@@ -4591,7 +4740,7 @@
         const pVal = pInp.value;
         if (!uVal) {
           uInp.classList.add('field-error');
-          uErr.textContent = 'Vui lòng nhập email đăng nhập.';
+          uErr.textContent = 'Vui lòng nhập email / username.';
           uErr.classList.remove('hidden');
           return;
         }
@@ -4601,23 +4750,17 @@
           pErr.classList.remove('hidden');
           return;
         }
-        if (!window.NTNAuth || !NTNAuth.ready) {
-          pErr.textContent = 'Supabase Auth chưa sẵn sàng.';
-          pErr.classList.remove('hidden');
-          return;
-        }
-
-        const { error, profile, data } = await NTNAuth.signInWithEmailPassword(uVal, pVal);
-        if (error) {
+        try {
+          const data = await ApiClient.login({ username: uVal, email: uVal, password: pVal });
+          applyBackendUser(data.user);
+          await refreshOrdersAndDepositsFromApi();
+          closeDialogById('authDialogModal');
+          showToast(`Đăng nhập thành công! Xin chào ${state.user.username}.`, 'success');
+        } catch (err) {
           pInp.classList.add('field-error');
-          pErr.textContent = error.message || 'Email hoặc mật khẩu không đúng.';
+          pErr.textContent = err.message || 'Email hoặc mật khẩu không đúng.';
           pErr.classList.remove('hidden');
-          return;
         }
-
-        applyAuthProfile(profile, data && data.user);
-        closeDialogById('authDialogModal');
-        showToast(`Đăng nhập Supabase thành công! Xin chào ${state.user.username}.`, 'success');
       });
 
       document.getElementById('modalRegisterForm').addEventListener('submit', async e => {
@@ -4667,36 +4810,16 @@
         }
 
         if (invalid) return;
-        if (!window.NTNAuth || !NTNAuth.ready) {
-          pErr.textContent = 'Supabase Auth chưa sẵn sàng.';
-          pErr.classList.remove('hidden');
-          return;
-        }
-
-        const { error, profile, data, needsConfirm } = await NTNAuth.signUpWithEmailPassword(username, email, password);
-        if (error) {
-          pErr.textContent = error.message || 'Đăng ký thất bại.';
-          pErr.classList.remove('hidden');
-          return;
-        }
-
-        if (needsConfirm) {
+        try {
+          const data = await ApiClient.register({ username, email, password });
+          applyBackendUser(data.user);
+          await refreshOrdersAndDepositsFromApi();
           closeDialogById('authDialogModal');
-          showToast('Đăng ký thành công. Hãy xác nhận email rồi đăng nhập.', 'info');
-          return;
+          showToast(`Đăng ký thành công! Xin chào ${state.user.username}.`, 'success');
+        } catch (err) {
+          pErr.textContent = err.message || 'Đăng ký thất bại.';
+          pErr.classList.remove('hidden');
         }
-
-        applyAuthProfile(profile, data && data.user);
-        myDepositsDB.unshift({
-          time: nowFormatted(),
-          method: 'Quà tặng đăng ký mới',
-          amount: 0,
-          bonus: 50000,
-          received: 50000
-        });
-        safeSetJSON(STORAGE_KEYS.deposits, myDepositsDB);
-        closeDialogById('authDialogModal');
-        showToast(`Đăng ký Supabase thành công! Xin chào ${state.user.username}.`, 'success');
       });
 
       // Delegated clicks for new modals, tabs, order actions & password toggles
@@ -4745,6 +4868,7 @@
             if (!requireAuthOrOpenModal('nạp tiền')) return;
             updateRechargeSummary();
             openDialogById('rechargeDialogModal');
+            refreshVietQrPreview(Number(document.getElementById('rechargeAmountInp').value) || 0);
           } else if (kind === 'create-order') {
             if (!requireAuthOrOpenModal('tạo đơn dịch vụ')) return;
             updateCreateOrderSummary();
@@ -4817,15 +4941,16 @@
         if (cancelBtn) {
           if (!requireAuthOrOpenModal('hủy & hoàn tiền đơn hàng')) return;
           const code = cancelBtn.getAttribute('data-cancel-order');
-          const ord = myOrdersDB.find(o => o.code === code);
-          if (ord && ord.status === 'Đang chạy') {
-            ord.status = 'Đã hủy';
-            state.user.balance = +(state.user.balance + ord.cost).toFixed(2);
-            persistCurrentAccount();
-            safeSetJSON(STORAGE_KEYS.orders, myOrdersDB);
-            syncExtendedAuthAndStats();
-            showToast(`Đã hủy đơn ${code} & hoàn +${convertMoney(ord.cost)} về số dư!`, 'success');
-          }
+          (async () => {
+            try {
+              const data = await ApiClient.cancelOrder(code);
+              if (typeof data.balance === 'number') state.user.balance = data.balance;
+              await refreshOrdersAndDepositsFromApi();
+              showToast(`Đã hủy đơn ${code} & hoàn +${convertMoney(data.refunded || 0)} về số dư!`, 'success');
+            } catch (err) {
+              showToast(err.message || 'Hủy đơn thất bại.', 'error');
+            }
+          })();
           return;
         }
 
@@ -4833,17 +4958,20 @@
         if (warBtn) {
           if (!requireAuthOrOpenModal('yêu cầu bảo hành')) return;
           const code = warBtn.getAttribute('data-warranty-order');
-          const ord = myOrdersDB.find(o => o.code === code);
-          if (ord && ord.status === 'Hoàn thành' && ord.warranty) {
-            ord.status = 'Đang bảo hành';
-            safeSetJSON(STORAGE_KEYS.orders, myOrdersDB);
-            renderMyOrdersAndDeposits();
-            showToast(`Đã kích hoạt bảo hành cho đơn ${code}!`, 'success');
-          }
+          (async () => {
+            try {
+              await ApiClient.refillOrder(code);
+              await refreshOrdersAndDepositsFromApi();
+              showToast(`Đã kích hoạt bảo hành cho đơn ${code}!`, 'success');
+            } catch (err) {
+              showToast(err.message || 'Bảo hành thất bại.', 'error');
+            }
+          })();
           return;
         }
 
         if (e.target.closest('[data-action="do-logout"]')) {
+          if (window.ApiClient) ApiClient.logout();
           if (window.NTNAuth && NTNAuth.ready && !state.user.isLocalDemo) {
             NTNAuth.signOut().catch(() => {});
           }
@@ -4851,13 +4979,17 @@
           state.user.isLocalDemo = false;
           state.user.isAdmin = false;
           state.user.supabaseId = null;
+          state.user.apiKey = '';
           state.user.username = '';
           state.user.email = '';
           state.user.role = 'Thành viên';
           state.user.balance = 0;
           state.user.monthlyDeposit = 0;
+          myOrdersDB = [];
+          myDepositsDB = [];
           safeSetJSON(STORAGE_KEYS.session, null);
           syncExtendedAuthAndStats();
+          renderMyOrdersAndDeposits();
         }
       });
 

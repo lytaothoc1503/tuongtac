@@ -5,3 +5,15 @@ Thumbs.db
 .idea/
 *.zip
 likevietnam_github_repo.zip
+
+# Node / Backend
+node_modules/
+.env
+*.sqlite
+*.sqlite3
+*.db
+data/
+.npm/
+npm-debug.log*
+.cursor/
+.netlify/
