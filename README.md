@@ -1,6 +1,6 @@
 # Dự án Tương Tác Mạng Xã Hội (tuongtac)
 
-Trang web dịch vụ Marketing & Seeding đa kênh lấy cảm hứng từ LikeVietNam.Net.
+Trang web dịch vụ Marketing & Seeding đa kênh mang thương hiệu **Nhật Tinh Ngao**.
 
 ## Danh sách file
 - `index.html`: Trang chủ, Các tính năng, Đặt đơn chọn cảm xúc (Thích, Yêu thích, Thương thương, Haha, Wow, Buồn, Phẫn nộ, Mix), Hồ sơ & Thống kê 9 loại tiền tệ, Quản lý đơn hàng & Lịch sử nạp tiền, Đăng nhập/Đăng ký lưu `localStorage`.
