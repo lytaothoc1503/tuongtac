@@ -1169,7 +1169,7 @@
                   </div>
                   <div class="relative">
                     <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                    <input id="loginPassword" type="password" value="••••••••••" required placeholder="Nhập mật khẩu..."
+                    <input id="loginPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="Nhập mật khẩu..."
                       class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 transition" />
                     <button type="button" id="toggleLoginPwd" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Hiện mật khẩu">
                       <i data-lucide="eye" class="w-4 h-4"></i>
@@ -1395,10 +1395,10 @@
         <form id="modalLoginForm" novalidate class="space-y-3.5">
           <div class="p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/60 flex items-center justify-between gap-2 text-xs">
             <div>
-              <div class="font-bold text-slate-800 dark:text-slate-100">Tài khoản Demo có sẵn:</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">User: <b>phatloc89</b> · Pass: <b>demo123456</b></div>
+              <div class="font-bold text-slate-800 dark:text-slate-100">Dùng thử nhanh</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Vào chế độ demo — không cần mật khẩu.</div>
             </div>
-            <button type="button" id="fillDemoAccountBtn" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0 cursor-pointer">Điền nhanh demo</button>
+            <button type="button" id="fillDemoAccountBtn" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0 cursor-pointer">Vào demo</button>
           </div>
 
           <div class="space-y-1">
@@ -3338,22 +3338,41 @@
       ];
 
       const STORAGE_KEYS = {
-        accounts: 'lv_accounts_v2',
-        session: 'lv_session_v2',
-        currency: 'lv_currency_v2',
-        orders: 'lv_orders_v2',
-        deposits: 'lv_deposits_v2'
+        accounts: 'lv_accounts_v3',
+        session: 'lv_session_v3',
+        currency: 'lv_currency_v3',
+        orders: 'lv_orders_v3',
+        deposits: 'lv_deposits_v3'
       };
 
       const DEFAULT_DEMO_ACCOUNTS = [
         {
           username: 'phatloc89',
           email: 'phatloc89@nhattinhngao.com',
-          password: 'demo123456',
+          isDemo: true,
           balance: 1850000,
           monthlyDeposit: 3200000
         }
       ];
+
+      async function hashPassword(plain) {
+        const data = new TextEncoder().encode(String(plain || ''));
+        const digest = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      function sanitizeAccountRecord(acc) {
+        if (!acc || typeof acc !== 'object') return null;
+        const next = { ...acc };
+        delete next.password;
+        return next;
+      }
+
+      function sanitizeAccountsList(list) {
+        return (Array.isArray(list) ? list : [])
+          .map(sanitizeAccountRecord)
+          .filter(Boolean);
+      }
 
       const DEFAULT_SAMPLE_ORDERS = [
         { code: '#HL904589', serviceId: 'fb-cx-sv1240636', service: 'Tăng Cảm Xúc Bài Viết Facebook SV1240636', link: 'https://www.facebook.com/shopmypham/posts/9928172', qty: 500, cost: 7410, status: 'Đang chạy', warranty: false, rxs: ['love', 'care', 'wow'] },
@@ -3826,7 +3845,15 @@
       ).join('');
 
       // Load Initial Persistent State from localStorage
-      accountsDB = safeGetJSON(STORAGE_KEYS.accounts, DEFAULT_DEMO_ACCOUNTS);
+      accountsDB = sanitizeAccountsList(safeGetJSON(STORAGE_KEYS.accounts, DEFAULT_DEMO_ACCOUNTS));
+      if (!accountsDB.some(a => a.isDemo)) {
+        accountsDB = [...DEFAULT_DEMO_ACCOUNTS, ...accountsDB];
+      }
+      safeSetJSON(STORAGE_KEYS.accounts, accountsDB);
+      try {
+        localStorage.removeItem('lv_accounts_v2');
+        localStorage.removeItem('lv_session_v2');
+      } catch (e) {}
       myOrdersDB = safeGetJSON(STORAGE_KEYS.orders, DEFAULT_SAMPLE_ORDERS);
       myDepositsDB = safeGetJSON(STORAGE_KEYS.deposits, DEFAULT_SAMPLE_DEPOSITS);
       const savedCurr = safeGetJSON(STORAGE_KEYS.currency, 'VND');
@@ -4027,9 +4054,10 @@
 
       // Modal Auth Login & Register
       document.getElementById('fillDemoAccountBtn').addEventListener('click', () => {
-        document.getElementById('mLoginUser').value = 'phatloc89';
-        document.getElementById('mLoginPass').value = 'demo123456';
-        showToast('Đã điền nhanh tài khoản demo phatloc89!', 'info');
+        const demo = accountsDB.find(a => a.isDemo) || DEFAULT_DEMO_ACCOUNTS[0];
+        performSessionLogin(demo);
+        closeDialogById('authDialogModal');
+        showToast(`Đã vào demo với ${demo.username}.`, 'success');
       });
 
       function performSessionLogin(acc) {
@@ -4042,7 +4070,7 @@
         syncExtendedAuthAndStats();
       }
 
-      document.getElementById('modalLoginForm').addEventListener('submit', e => {
+      document.getElementById('modalLoginForm').addEventListener('submit', async e => {
         e.preventDefault();
         const uInp = document.getElementById('mLoginUser');
         const pInp = document.getElementById('mLoginPass');
@@ -4072,14 +4100,30 @@
           a.username.toLowerCase() === uVal.toLowerCase() ||
           (a.email && a.email.toLowerCase() === uVal.toLowerCase())
         );
-        if (found && found.password !== pVal) {
+
+        if (found && found.isDemo) {
           pInp.classList.add('field-error');
-          pErr.textContent = 'Mật khẩu không chính xác (tài khoản demo: demo123456).';
+          pErr.textContent = 'Tài khoản demo chỉ vào bằng nút "Vào demo".';
           pErr.classList.remove('hidden');
           return;
         }
-        if (!found) {
-          found = { username: uVal.split('@')[0], email: uVal.includes('@') ? uVal : `${uVal}@nhattinhngao.com`, password: pVal, balance: 50000, monthlyDeposit: 0 };
+
+        const passwordHash = await hashPassword(pVal);
+        if (found) {
+          if (!found.passwordHash || found.passwordHash !== passwordHash) {
+            pInp.classList.add('field-error');
+            pErr.textContent = 'Mật khẩu không chính xác.';
+            pErr.classList.remove('hidden');
+            return;
+          }
+        } else {
+          found = {
+            username: uVal.split('@')[0],
+            email: uVal.includes('@') ? uVal : `${uVal}@nhattinhngao.com`,
+            passwordHash,
+            balance: 50000,
+            monthlyDeposit: 0
+          };
           accountsDB.push(found);
           safeSetJSON(STORAGE_KEYS.accounts, accountsDB);
         }
@@ -4089,7 +4133,7 @@
         showToast(`Đăng nhập thành công! Xin chào ${found.username}.`, 'success');
       });
 
-      document.getElementById('modalRegisterForm').addEventListener('submit', e => {
+      document.getElementById('modalRegisterForm').addEventListener('submit', async e => {
         e.preventDefault();
         const uInp = document.getElementById('mRegUser');
         const eInp = document.getElementById('mRegEmail');
@@ -4150,7 +4194,7 @@
         const newAcc = {
           username,
           email,
-          password,
+          passwordHash: await hashPassword(password),
           balance: 50000,
           monthlyDeposit: 0
         };
