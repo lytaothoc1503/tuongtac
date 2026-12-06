@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -10,7 +11,7 @@ const dotenv = require('dotenv');
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
 const { initDb } = require('./db');
-const { assertJwtSecret } = require('./middleware/auth');
+const { ensureJwtSecret } = require('./middleware/auth');
 const { startOrderSyncCron } = require('./jobs/orderSyncCron');
 
 const authRoutes = require('./routes/auth');
@@ -26,6 +27,7 @@ const adminRoutes = require('./routes/admin');
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const ROOT = path.join(__dirname, '..');
+const PUBLIC_HTML = new Set(['index.html', 'tang-like.html']);
 
 app.set('trust proxy', 1);
 app.use(helmet({
@@ -63,22 +65,59 @@ app.use('/api/tickets', ticketsRoutes);
 app.use('/api/affiliate', affiliateRoutes);
 app.use('/api/admin', adminRoutes);
 
-// Static frontend (keep existing UI untouched)
-app.use(express.static(ROOT, {
-  extensions: ['html'],
-  setHeaders(res, filePath) {
-    if (filePath.endsWith('.html')) {
-      res.setHeader('Cache-Control', 'no-store');
-    }
+// Never expose private paths (DB, source, env, deps)
+app.use((req, res, next) => {
+  const p = String(req.path || '').toLowerCase();
+  if (
+    p.startsWith('/data') ||
+    p.startsWith('/var') ||
+    p.startsWith('/server') ||
+    p.startsWith('/node_modules') ||
+    p.startsWith('/.env') ||
+    p.startsWith('/package') ||
+    p.endsWith('.sqlite') ||
+    p.endsWith('.sqlite-wal') ||
+    p.endsWith('.sqlite-shm') ||
+    p.endsWith('.db') ||
+    p.endsWith('.env') ||
+    p.endsWith('.md') ||
+    p.endsWith('.lock')
+  ) {
+    return res.status(404).end();
   }
+  next();
+});
+
+function sendHtml(res, fileName) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(path.join(ROOT, fileName));
+}
+
+app.get('/', (_req, res) => sendHtml(res, 'index.html'));
+app.get('/index.html', (_req, res) => sendHtml(res, 'index.html'));
+app.get('/tang-like.html', (_req, res) => sendHtml(res, 'tang-like.html'));
+
+app.use('/js', express.static(path.join(ROOT, 'js'), {
+  fallthrough: false,
+  index: false,
+  dotfiles: 'deny'
+}));
+app.use('/assets', express.static(path.join(ROOT, 'assets'), {
+  fallthrough: false,
+  index: false,
+  dotfiles: 'deny'
 }));
 
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
-  res.sendFile(path.join(ROOT, 'index.html'));
+  const base = path.basename(req.path);
+  if (PUBLIC_HTML.has(base) && fs.existsSync(path.join(ROOT, base))) {
+    return sendHtml(res, base);
+  }
+  return sendHtml(res, 'index.html');
 });
 
-assertJwtSecret();
+ensureJwtSecret();
 const seedInfo = initDb();
 startOrderSyncCron();
 

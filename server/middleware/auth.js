@@ -1,5 +1,8 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { getDb } = require('../db');
 
@@ -12,18 +15,47 @@ const WEAK_JWT_SECRETS = new Set([
   'jwt_secret'
 ]);
 
-function assertJwtSecret() {
-  const secret = String(process.env.JWT_SECRET || '').trim();
-  if (!secret || secret.length < 32 || WEAK_JWT_SECRETS.has(secret)) {
-    throw new Error(
-      'JWT_SECRET phải được đặt trong môi trường (tối thiểu 32 ký tự, không dùng giá trị mẫu).'
-    );
+const ROOT = path.join(__dirname, '..', '..');
+const PRIVATE_DIR = path.join(ROOT, 'var');
+const JWT_FILE = path.join(PRIVATE_DIR, 'jwt.secret');
+
+let cachedSecret = null;
+
+function isStrongSecret(secret) {
+  const s = String(secret || '').trim();
+  return !!(s && s.length >= 32 && !WEAK_JWT_SECRETS.has(s));
+}
+
+/**
+ * Prefer JWT_SECRET from env. If unset/declined, use a random secret
+ * persisted under var/ (not web-served). Never falls back to a public constant.
+ */
+function ensureJwtSecret() {
+  if (cachedSecret) return cachedSecret;
+
+  const fromEnv = String(process.env.JWT_SECRET || '').trim();
+  if (isStrongSecret(fromEnv)) {
+    cachedSecret = fromEnv;
+    return cachedSecret;
   }
-  return secret;
+
+  fs.mkdirSync(PRIVATE_DIR, { recursive: true });
+  if (fs.existsSync(JWT_FILE)) {
+    const fromFile = fs.readFileSync(JWT_FILE, 'utf8').trim();
+    if (isStrongSecret(fromFile)) {
+      cachedSecret = fromFile;
+      return cachedSecret;
+    }
+  }
+
+  const generated = crypto.randomBytes(48).toString('base64url');
+  fs.writeFileSync(JWT_FILE, generated, { encoding: 'utf8', mode: 0o600 });
+  cachedSecret = generated;
+  return cachedSecret;
 }
 
 function getJwtSecret() {
-  return assertJwtSecret();
+  return ensureJwtSecret();
 }
 
 function signToken(user) {
@@ -91,7 +123,8 @@ function publicUser(user) {
 }
 
 module.exports = {
-  assertJwtSecret,
+  ensureJwtSecret,
+  assertJwtSecret: ensureJwtSecret,
   signToken,
   authRequired,
   adminRequired,

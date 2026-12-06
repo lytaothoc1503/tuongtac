@@ -63,7 +63,7 @@ router.post('/', async (req, res) => {
       if (hit) return res.json({ error: 'Forbidden content: ' + hit });
 
       const tier = getTierInfo(user.monthly_deposit);
-      const cost = calcOrderCost(service.sell_price, qty, tier.discountRate);
+      const cost = calcOrderCost(service.sell_price, qty, tier.discountRate, service.mode);
       if (user.balance < cost.total_cost) return res.json({ error: 'Not enough funds' });
 
       let localId;
@@ -150,10 +150,14 @@ router.post('/', async (req, res) => {
       try {
         if (row.upstream_order_id) await smm.cancelOrder(row.upstream_order_id);
       } catch (_) {}
-      d.transaction(() => {
-        d.prepare("UPDATE orders SET status = 'Đã hủy' WHERE id = ?").run(row.id);
+      const refunded = d.transaction(() => {
+        const updated = d.prepare("UPDATE orders SET status = 'Đã hủy' WHERE id = ? AND status = 'Đang chạy'")
+          .run(row.id);
+        if (!updated.changes) return 0;
         d.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(row.total_cost, user.id);
+        return Number(row.total_cost);
       })();
+      if (!refunded) return res.json({ error: 'Order cannot be canceled' });
       return res.json({ cancel: 1 });
     }
 
