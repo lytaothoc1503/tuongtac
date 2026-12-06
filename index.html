@@ -1308,11 +1308,7 @@
                   <div class="grow border-t border-slate-200 dark:border-slate-700"></div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button type="button" id="demoLoginBtn" class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
-                    <i data-lucide="wifi-off" class="w-4 h-4"></i>
-                    <span>Demo offline (không dùng Supabase)</span>
-                  </button>
+                <div class="grid grid-cols-1 gap-2.5">
                   <button type="button" id="googleLoginBtn" class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer">
                     <span class="font-black text-rose-500">G</span>
                     <span>Đăng nhập với Google</span>
@@ -1506,12 +1502,9 @@
 
         <!-- Modal Login Form -->
         <form id="modalLoginForm" novalidate class="space-y-3.5">
-          <div class="p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/60 flex items-center justify-between gap-2 text-xs">
-            <div>
-              <div class="font-bold text-slate-800 dark:text-slate-100">Supabase Auth</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">Đăng nhập bằng email đã đăng ký trên Supabase. Demo offline chỉ để xem UI.</div>
-            </div>
-            <button type="button" id="fillDemoAccountBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold shrink-0 cursor-pointer">Demo offline</button>
+          <div class="p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/60 text-xs">
+            <div class="font-bold text-slate-800 dark:text-slate-100">Supabase Auth</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">Đăng nhập bằng email đã đăng ký trên Supabase (ví dụ tài khoản quản trị).</div>
           </div>
 
           <div class="space-y-1">
@@ -2152,11 +2145,12 @@
       user: {
         isLoggedIn: false,
         isLocalDemo: false,
+        isAdmin: false,
         supabaseId: null,
-        username: 'phatloc89',
+        username: '',
         email: '',
-        role: 'Cộng tác viên',
-        balance: 9.45,
+        role: 'Thành viên',
+        balance: 0,
         monthlyDeposit: 0
       }
     };
@@ -3304,18 +3298,6 @@
         );
       });
 
-      const completeLogin = (username, role = 'Cộng tác viên', bonusBalance = null) => {
-        state.user.isLoggedIn = true;
-        state.user.isLocalDemo = true;
-        state.user.supabaseId = null;
-        state.user.username = username || 'phatloc89';
-        state.user.role = role;
-        if (bonusBalance !== null) state.user.balance = bonusBalance;
-        renderAuthUI();
-        navigateTo('home');
-        showToast(`Xin chào ${state.user.username}! Đăng nhập thành công.`, 'success');
-      };
-
       document.getElementById('loginForm').addEventListener('submit', async e => {
         e.preventDefault();
         const email = document.getElementById('loginUsername').value.trim();
@@ -3333,10 +3315,6 @@
         applyAuthProfile(profile, data && data.user);
         navigateTo('home');
         showToast(`Đăng nhập Supabase thành công! Xin chào ${state.user.username}.`, 'success');
-      });
-
-      document.getElementById('demoLoginBtn').addEventListener('click', () => {
-        completeLogin('phatloc89', 'Cộng tác viên', 9.45);
       });
 
       document.getElementById('googleLoginBtn').addEventListener('click', () => {
@@ -3754,7 +3732,13 @@
           }
           state.user.isLoggedIn = false;
           state.user.isLocalDemo = false;
+          state.user.isAdmin = false;
           state.user.supabaseId = null;
+          state.user.username = '';
+          state.user.email = '';
+          state.user.role = 'Thành viên';
+          state.user.balance = 0;
+          state.user.monthlyDeposit = 0;
           safeSetJSON(STORAGE_KEYS.session, null);
           syncExtendedAuthAndStats();
           showToast('Đã đăng xuất khỏi tài khoản.', 'info');
@@ -3859,16 +3843,6 @@
         orders: 'lv_orders_v3',
         deposits: 'lv_deposits_v3'
       };
-
-      const DEFAULT_DEMO_ACCOUNTS = [
-        {
-          username: 'phatloc89',
-          email: 'phatloc89@nhattinhngao.com',
-          isDemo: true,
-          balance: 1850000,
-          monthlyDeposit: 3200000
-        }
-      ];
 
       async function hashPassword(plain) {
         const data = new TextEncoder().encode(String(plain || ''));
@@ -3976,14 +3950,21 @@
         }
       }
 
+      function isAdminUser(user) {
+        const role = user && user.app_metadata && user.app_metadata.role;
+        return String(role || '').toLowerCase() === 'admin';
+      }
+
       function applyAuthProfile(profile, user) {
         state.user.isLoggedIn = true;
         state.user.isLocalDemo = false;
+        state.user.isAdmin = isAdminUser(user);
         state.user.supabaseId = user && user.id ? user.id : (profile && profile.id) || null;
-        state.user.username = (profile && profile.username) || (user && user.email ? user.email.split('@')[0] : 'user');
+        state.user.username = (profile && profile.username) || (user && user.user_metadata && user.user_metadata.username) || (user && user.email ? user.email.split('@')[0] : 'user');
         state.user.email = (profile && profile.email) || (user && user.email) || '';
         state.user.balance = Number(profile && profile.balance != null ? profile.balance : state.user.balance) || 0;
         state.user.monthlyDeposit = Number(profile && profile.monthly_deposit != null ? profile.monthly_deposit : 0) || 0;
+        if (state.user.isAdmin) state.user.role = 'Quản trị viên';
         safeSetJSON(STORAGE_KEYS.session, state.user.username);
         syncExtendedAuthAndStats();
       }
@@ -3993,7 +3974,7 @@
         const monthly = state.user.isLoggedIn ? (state.user.monthlyDeposit || 0) : 0;
         const tier = getTierInfo(monthly);
         if (state.user.isLoggedIn) {
-          state.user.role = tier.name;
+          state.user.role = state.user.isAdmin ? 'Quản trị viên' : tier.name;
         }
 
         // Re-render base auth UI first, then upgrade Topbar & Sidebar currency display
@@ -4378,15 +4359,17 @@
         `<option value="${s.id}">${s.name} — ${s.price} ₫/lượt ${s.warranty ? '• [Có BH]' : ''}</option>`
       ).join('');
 
-      // Load Initial Persistent State from localStorage
-      accountsDB = sanitizeAccountsList(safeGetJSON(STORAGE_KEYS.accounts, DEFAULT_DEMO_ACCOUNTS));
-      if (!accountsDB.some(a => a.isDemo)) {
-        accountsDB = [...DEFAULT_DEMO_ACCOUNTS, ...accountsDB];
-      }
+      // Load Initial Persistent State from localStorage (no offline demo accounts)
+      accountsDB = sanitizeAccountsList(safeGetJSON(STORAGE_KEYS.accounts, []))
+        .filter(a => !a.isDemo && String(a.username || '').toLowerCase() !== 'phatloc89');
       safeSetJSON(STORAGE_KEYS.accounts, accountsDB);
       try {
         localStorage.removeItem('lv_accounts_v2');
         localStorage.removeItem('lv_session_v2');
+        const savedSessionUser = safeGetJSON(STORAGE_KEYS.session, null);
+        if (savedSessionUser && String(savedSessionUser).toLowerCase() === 'phatloc89') {
+          localStorage.removeItem(STORAGE_KEYS.session);
+        }
       } catch (e) {}
       myOrdersDB = safeGetJSON(STORAGE_KEYS.orders, DEFAULT_SAMPLE_ORDERS);
       myDepositsDB = safeGetJSON(STORAGE_KEYS.deposits, DEFAULT_SAMPLE_DEPOSITS);
@@ -4407,18 +4390,7 @@
             console.warn('[NTNAuth] restore session failed', err);
           }
         }
-        const savedSessionUser = safeGetJSON(STORAGE_KEYS.session, null);
-        if (savedSessionUser) {
-          const found = accountsDB.find(a => a.username.toLowerCase() === String(savedSessionUser).toLowerCase());
-          if (found) {
-            state.user.isLoggedIn = true;
-            state.user.isLocalDemo = !!found.isDemo;
-            state.user.username = found.username;
-            state.user.email = found.email;
-            state.user.balance = found.balance;
-            state.user.monthlyDeposit = found.monthlyDeposit || 0;
-          }
-        }
+        // Offline local session restore is disabled — require Supabase Auth
       };
 
       renderActivitySection();
@@ -4604,25 +4576,6 @@
       });
 
       // Modal Auth Login & Register (Supabase)
-      document.getElementById('fillDemoAccountBtn').addEventListener('click', () => {
-        const demo = accountsDB.find(a => a.isDemo) || DEFAULT_DEMO_ACCOUNTS[0];
-        state.user.isLocalDemo = true;
-        state.user.supabaseId = null;
-        performSessionLogin(demo);
-        closeDialogById('authDialogModal');
-        showToast(`Đã vào demo offline với ${demo.username}.`, 'success');
-      });
-
-      function performSessionLogin(acc) {
-        state.user.isLoggedIn = true;
-        state.user.username = acc.username;
-        state.user.email = acc.email;
-        state.user.balance = acc.balance;
-        state.user.monthlyDeposit = acc.monthlyDeposit || 0;
-        safeSetJSON(STORAGE_KEYS.session, acc.username);
-        syncExtendedAuthAndStats();
-      }
-
       document.getElementById('modalLoginForm').addEventListener('submit', async e => {
         e.preventDefault();
         const uInp = document.getElementById('mLoginUser');
@@ -4896,7 +4849,13 @@
           }
           state.user.isLoggedIn = false;
           state.user.isLocalDemo = false;
+          state.user.isAdmin = false;
           state.user.supabaseId = null;
+          state.user.username = '';
+          state.user.email = '';
+          state.user.role = 'Thành viên';
+          state.user.balance = 0;
+          state.user.monthlyDeposit = 0;
           safeSetJSON(STORAGE_KEYS.session, null);
           syncExtendedAuthAndStats();
         }
