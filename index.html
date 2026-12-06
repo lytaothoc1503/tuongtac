@@ -9,6 +9,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-auth.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -1154,10 +1156,10 @@
               <!-- LOGIN FORM -->
               <form id="loginForm" class="space-y-4">
                 <div class="space-y-1.5">
-                  <label for="loginUsername" class="text-xs font-bold text-slate-700 dark:text-slate-200">Tên đăng nhập hoặc Email</label>
+                  <label for="loginUsername" class="text-xs font-bold text-slate-700 dark:text-slate-200">Email đăng nhập (Supabase)</label>
                   <div class="relative">
-                    <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                    <input id="loginUsername" type="text" value="phatloc89" required placeholder="Nhập username hoặc email..."
+                    <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input id="loginUsername" type="email" required autocomplete="username" placeholder="email@domain.com"
                       class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 transition" />
                   </div>
                 </div>
@@ -1196,9 +1198,9 @@
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button type="button" id="demoLoginBtn" class="py-2.5 px-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
-                    <i data-lucide="sparkles" class="w-4 h-4"></i>
-                    <span>Vào nhanh: phatloc89 (CTV)</span>
+                  <button type="button" id="demoLoginBtn" class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <i data-lucide="wifi-off" class="w-4 h-4"></i>
+                    <span>Demo offline (không dùng Supabase)</span>
                   </button>
                   <button type="button" id="googleLoginBtn" class="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer">
                     <span class="font-black text-rose-500">G</span>
@@ -1395,15 +1397,15 @@
         <form id="modalLoginForm" novalidate class="space-y-3.5">
           <div class="p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/60 flex items-center justify-between gap-2 text-xs">
             <div>
-              <div class="font-bold text-slate-800 dark:text-slate-100">Dùng thử nhanh</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">Vào chế độ demo — không cần mật khẩu.</div>
+              <div class="font-bold text-slate-800 dark:text-slate-100">Supabase Auth</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Đăng nhập bằng email đã đăng ký trên Supabase. Demo offline chỉ để xem UI.</div>
             </div>
-            <button type="button" id="fillDemoAccountBtn" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0 cursor-pointer">Vào demo</button>
+            <button type="button" id="fillDemoAccountBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold shrink-0 cursor-pointer">Demo offline</button>
           </div>
 
           <div class="space-y-1">
-            <label for="mLoginUser" class="text-xs font-bold text-slate-700 dark:text-slate-200">Tên đăng nhập hoặc Email</label>
-            <input id="mLoginUser" type="text" required placeholder="Nhập tên đăng nhập hoặc email..."
+            <label for="mLoginUser" class="text-xs font-bold text-slate-700 dark:text-slate-200">Email (Supabase Auth)</label>
+            <input id="mLoginUser" type="email" required autocomplete="username" placeholder="email@domain.com"
               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm outline-none focus:border-blue-500" />
             <p id="mLoginUserErr" class="hidden text-[11px] font-semibold text-rose-600"></p>
           </div>
@@ -1907,9 +1909,13 @@
       minimal: false,
       user: {
         isLoggedIn: false,
+        isLocalDemo: false,
+        supabaseId: null,
         username: 'phatloc89',
+        email: '',
         role: 'Cộng tác viên',
-        balance: 9.45
+        balance: 9.45,
+        monthlyDeposit: 0
       }
     };
 
@@ -2878,6 +2884,8 @@
 
       const completeLogin = (username, role = 'Cộng tác viên', bonusBalance = null) => {
         state.user.isLoggedIn = true;
+        state.user.isLocalDemo = true;
+        state.user.supabaseId = null;
         state.user.username = username || 'phatloc89';
         state.user.role = role;
         if (bonusBalance !== null) state.user.balance = bonusBalance;
@@ -2886,10 +2894,23 @@
         showToast(`Xin chào ${state.user.username}! Đăng nhập thành công.`, 'success');
       };
 
-      document.getElementById('loginForm').addEventListener('submit', e => {
+      document.getElementById('loginForm').addEventListener('submit', async e => {
         e.preventDefault();
-        const u = document.getElementById('loginUsername').value.trim() || 'phatloc89';
-        completeLogin(u, 'Cộng tác viên');
+        const email = document.getElementById('loginUsername').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        if (!window.NTNAuth || !NTNAuth.ready) {
+          showToast('Chưa kết nối được Supabase Auth.', 'error');
+          return;
+        }
+        showToast('Đang đăng nhập qua Supabase…', 'info');
+        const { error, profile, data } = await NTNAuth.signInWithEmailPassword(email, password);
+        if (error) {
+          showToast(error.message || 'Đăng nhập Supabase thất bại.', 'error');
+          return;
+        }
+        applyAuthProfile(profile, data && data.user);
+        navigateTo('home');
+        showToast(`Đăng nhập Supabase thành công! Xin chào ${state.user.username}.`, 'success');
       });
 
       document.getElementById('demoLoginBtn').addEventListener('click', () => {
@@ -2897,19 +2918,35 @@
       });
 
       document.getElementById('googleLoginBtn').addEventListener('click', () => {
-        completeLogin('google_member', 'Thành viên mới', 25000);
+        showToast('Google OAuth chưa cấu hình trên Supabase. Dùng email/mật khẩu.', 'info');
       });
 
-      document.getElementById('registerForm').addEventListener('submit', e => {
+      document.getElementById('registerForm').addEventListener('submit', async e => {
         e.preventDefault();
         const u = document.getElementById('regUsername').value.trim();
+        const email = document.getElementById('regEmail').value.trim();
         const p1 = document.getElementById('regPassword').value;
         const p2 = document.getElementById('regConfirm').value;
         if (p1 !== p2) {
           showToast('Mật khẩu xác nhận không khớp!', 'error');
           return;
         }
-        completeLogin(u || 'thanhvien_moi', 'Thành viên', 0);
+        if (!window.NTNAuth || !NTNAuth.ready) {
+          showToast('Chưa kết nối được Supabase Auth.', 'error');
+          return;
+        }
+        const { error, profile, data, needsConfirm } = await NTNAuth.signUpWithEmailPassword(u, email, p1);
+        if (error) {
+          showToast(error.message || 'Đăng ký Supabase thất bại.', 'error');
+          return;
+        }
+        if (needsConfirm) {
+          showToast('Đăng ký thành công. Hãy xác nhận email rồi đăng nhập.', 'info');
+          return;
+        }
+        applyAuthProfile(profile, data && data.user);
+        navigateTo('home');
+        showToast(`Đăng ký Supabase thành công! Xin chào ${state.user.username}.`, 'success');
       });
 
       // Global Search Modal
@@ -3260,8 +3297,14 @@
         }
 
         if (e.target.closest('[data-action="do-logout"]')) {
+          if (window.NTNAuth && NTNAuth.ready && !state.user.isLocalDemo) {
+            NTNAuth.signOut().catch(() => {});
+          }
           state.user.isLoggedIn = false;
-          renderAuthUI();
+          state.user.isLocalDemo = false;
+          state.user.supabaseId = null;
+          safeSetJSON(STORAGE_KEYS.session, null);
+          syncExtendedAuthAndStats();
           showToast('Đã đăng xuất khỏi tài khoản.', 'info');
           return;
         }
@@ -3281,8 +3324,28 @@
         }
 
         if (e.target.id === 'sendResetBtn') {
-          closeModal();
-          showToast('Đã gửi hướng dẫn khôi phục mật khẩu tới email của bạn!', 'success');
+          const emailInp = document.getElementById('resetEmailInp');
+          const email = emailInp ? emailInp.value.trim() : '';
+          if (!email) {
+            showToast('Vui lòng nhập email để khôi phục mật khẩu.', 'error');
+            return;
+          }
+          if (!window.NTNAuth || !NTNAuth.ready) {
+            showToast('Supabase Auth chưa sẵn sàng.', 'error');
+            return;
+          }
+          NTNAuth.resetPasswordForEmail(email)
+            .then(({ error }) => {
+              closeModal();
+              if (error) {
+                showToast(error.message || 'Không gửi được email khôi phục.', 'error');
+                return;
+              }
+              showToast('Đã gửi hướng dẫn khôi phục mật khẩu qua Supabase.', 'success');
+            })
+            .catch(() => {
+              showToast('Không gửi được email khôi phục.', 'error');
+            });
           return;
         }
 
@@ -3452,6 +3515,25 @@
           accountsDB[idx].email = state.user.email || accountsDB[idx].email;
           safeSetJSON(STORAGE_KEYS.accounts, accountsDB);
         }
+        if (window.NTNAuth && NTNAuth.ready && state.user.supabaseId && !state.user.isLocalDemo) {
+          NTNAuth.updateBalance(
+            state.user.supabaseId,
+            state.user.balance,
+            state.user.monthlyDeposit || 0
+          ).catch(() => {});
+        }
+      }
+
+      function applyAuthProfile(profile, user) {
+        state.user.isLoggedIn = true;
+        state.user.isLocalDemo = false;
+        state.user.supabaseId = user && user.id ? user.id : (profile && profile.id) || null;
+        state.user.username = (profile && profile.username) || (user && user.email ? user.email.split('@')[0] : 'user');
+        state.user.email = (profile && profile.email) || (user && user.email) || '';
+        state.user.balance = Number(profile && profile.balance != null ? profile.balance : state.user.balance) || 0;
+        state.user.monthlyDeposit = Number(profile && profile.monthly_deposit != null ? profile.monthly_deposit : 0) || 0;
+        safeSetJSON(STORAGE_KEYS.session, state.user.username);
+        syncExtendedAuthAndStats();
       }
 
       // Enhance Topbar & Profile Auth UI without breaking existing sidebar/mobile state
@@ -3861,19 +3943,36 @@
         activeCurrency = savedCurr;
         document.getElementById('currencySelect').value = savedCurr;
       }
-      const savedSessionUser = safeGetJSON(STORAGE_KEYS.session, null);
-      if (savedSessionUser) {
-        const found = accountsDB.find(a => a.username.toLowerCase() === String(savedSessionUser).toLowerCase());
-        if (found) {
-          state.user.isLoggedIn = true;
-          state.user.username = found.username;
-          state.user.email = found.email;
-          state.user.balance = found.balance;
-          state.user.monthlyDeposit = found.monthlyDeposit || 0;
+      const bootAuthSession = async () => {
+        if (window.NTNAuth && NTNAuth.ready) {
+          try {
+            const bundle = await NTNAuth.getSessionBundle();
+            if (bundle.user) {
+              applyAuthProfile(bundle.profile, bundle.user);
+              return;
+            }
+          } catch (err) {
+            console.warn('[NTNAuth] restore session failed', err);
+          }
         }
-      }
+        const savedSessionUser = safeGetJSON(STORAGE_KEYS.session, null);
+        if (savedSessionUser) {
+          const found = accountsDB.find(a => a.username.toLowerCase() === String(savedSessionUser).toLowerCase());
+          if (found) {
+            state.user.isLoggedIn = true;
+            state.user.isLocalDemo = !!found.isDemo;
+            state.user.username = found.username;
+            state.user.email = found.email;
+            state.user.balance = found.balance;
+            state.user.monthlyDeposit = found.monthlyDeposit || 0;
+          }
+        }
+      };
 
       renderActivitySection();
+      bootAuthSession().finally(() => {
+        syncExtendedAuthAndStats();
+      });
       syncExtendedAuthAndStats();
 
       // Mark inputs as touched only on blur so errors don't show prematurely
@@ -4052,12 +4151,14 @@
         showToast(`Đã tạo đơn ${newOrder.code} (${sv.name}) thành công!`, 'success');
       });
 
-      // Modal Auth Login & Register
+      // Modal Auth Login & Register (Supabase)
       document.getElementById('fillDemoAccountBtn').addEventListener('click', () => {
         const demo = accountsDB.find(a => a.isDemo) || DEFAULT_DEMO_ACCOUNTS[0];
+        state.user.isLocalDemo = true;
+        state.user.supabaseId = null;
         performSessionLogin(demo);
         closeDialogById('authDialogModal');
-        showToast(`Đã vào demo với ${demo.username}.`, 'success');
+        showToast(`Đã vào demo offline với ${demo.username}.`, 'success');
       });
 
       function performSessionLogin(acc) {
@@ -4085,7 +4186,7 @@
         const pVal = pInp.value;
         if (!uVal) {
           uInp.classList.add('field-error');
-          uErr.textContent = 'Vui lòng nhập tên đăng nhập hoặc email.';
+          uErr.textContent = 'Vui lòng nhập email đăng nhập.';
           uErr.classList.remove('hidden');
           return;
         }
@@ -4095,42 +4196,23 @@
           pErr.classList.remove('hidden');
           return;
         }
-
-        let found = accountsDB.find(a =>
-          a.username.toLowerCase() === uVal.toLowerCase() ||
-          (a.email && a.email.toLowerCase() === uVal.toLowerCase())
-        );
-
-        if (found && found.isDemo) {
-          pInp.classList.add('field-error');
-          pErr.textContent = 'Tài khoản demo chỉ vào bằng nút "Vào demo".';
+        if (!window.NTNAuth || !NTNAuth.ready) {
+          pErr.textContent = 'Supabase Auth chưa sẵn sàng.';
           pErr.classList.remove('hidden');
           return;
         }
 
-        const passwordHash = await hashPassword(pVal);
-        if (found) {
-          if (!found.passwordHash || found.passwordHash !== passwordHash) {
-            pInp.classList.add('field-error');
-            pErr.textContent = 'Mật khẩu không chính xác.';
-            pErr.classList.remove('hidden');
-            return;
-          }
-        } else {
-          found = {
-            username: uVal.split('@')[0],
-            email: uVal.includes('@') ? uVal : `${uVal}@nhattinhngao.com`,
-            passwordHash,
-            balance: 50000,
-            monthlyDeposit: 0
-          };
-          accountsDB.push(found);
-          safeSetJSON(STORAGE_KEYS.accounts, accountsDB);
+        const { error, profile, data } = await NTNAuth.signInWithEmailPassword(uVal, pVal);
+        if (error) {
+          pInp.classList.add('field-error');
+          pErr.textContent = error.message || 'Email hoặc mật khẩu không đúng.';
+          pErr.classList.remove('hidden');
+          return;
         }
 
-        performSessionLogin(found);
+        applyAuthProfile(profile, data && data.user);
         closeDialogById('authDialogModal');
-        showToast(`Đăng nhập thành công! Xin chào ${found.username}.`, 'success');
+        showToast(`Đăng nhập Supabase thành công! Xin chào ${state.user.username}.`, 'success');
       });
 
       document.getElementById('modalRegisterForm').addEventListener('submit', async e => {
@@ -4157,22 +4239,12 @@
           uErr.textContent = 'Tên đăng nhập cần tối thiểu 3 ký tự.';
           uErr.classList.remove('hidden');
           invalid = true;
-        } else if (accountsDB.some(a => a.username.toLowerCase() === username.toLowerCase())) {
-          uInp.classList.add('field-error');
-          uErr.textContent = 'Tên đăng nhập này đã tồn tại trên hệ thống.';
-          uErr.classList.remove('hidden');
-          invalid = true;
         }
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(email)) {
           eInp.classList.add('field-error');
           eErr.textContent = 'Định dạng email không hợp lệ.';
-          eErr.classList.remove('hidden');
-          invalid = true;
-        } else if (accountsDB.some(a => (a.email || '').toLowerCase() === email.toLowerCase())) {
-          eInp.classList.add('field-error');
-          eErr.textContent = 'Email này đã được đăng ký trước đó.';
           eErr.classList.remove('hidden');
           invalid = true;
         }
@@ -4190,17 +4262,26 @@
         }
 
         if (invalid) return;
+        if (!window.NTNAuth || !NTNAuth.ready) {
+          pErr.textContent = 'Supabase Auth chưa sẵn sàng.';
+          pErr.classList.remove('hidden');
+          return;
+        }
 
-        const newAcc = {
-          username,
-          email,
-          passwordHash: await hashPassword(password),
-          balance: 50000,
-          monthlyDeposit: 0
-        };
-        accountsDB.push(newAcc);
-        safeSetJSON(STORAGE_KEYS.accounts, accountsDB);
+        const { error, profile, data, needsConfirm } = await NTNAuth.signUpWithEmailPassword(username, email, password);
+        if (error) {
+          pErr.textContent = error.message || 'Đăng ký thất bại.';
+          pErr.classList.remove('hidden');
+          return;
+        }
 
+        if (needsConfirm) {
+          closeDialogById('authDialogModal');
+          showToast('Đăng ký thành công. Hãy xác nhận email rồi đăng nhập.', 'info');
+          return;
+        }
+
+        applyAuthProfile(profile, data && data.user);
         myDepositsDB.unshift({
           time: nowFormatted(),
           method: 'Quà tặng đăng ký mới',
@@ -4209,26 +4290,8 @@
           received: 50000
         });
         safeSetJSON(STORAGE_KEYS.deposits, myDepositsDB);
-
-        performSessionLogin(newAcc);
         closeDialogById('authDialogModal');
-        showToast(`Đăng ký thành công! Đã tặng 50.000 ₫ dùng thử cho ${username}.`, 'success');
-      });
-
-      // Also sync standalone #view-login forms with localStorage session
-      document.getElementById('loginForm').addEventListener('submit', () => {
-        safeSetJSON(STORAGE_KEYS.session, state.user.username);
-        const found = accountsDB.find(a => a.username.toLowerCase() === state.user.username.toLowerCase());
-        if (found) {
-          state.user.balance = found.balance;
-          state.user.monthlyDeposit = found.monthlyDeposit || 0;
-          state.user.email = found.email;
-        }
-        syncExtendedAuthAndStats();
-      });
-      document.getElementById('demoLoginBtn').addEventListener('click', () => {
-        const demo = accountsDB[0] || DEFAULT_DEMO_ACCOUNTS[0];
-        performSessionLogin(demo);
+        showToast(`Đăng ký Supabase thành công! Xin chào ${state.user.username}.`, 'success');
       });
 
       // Delegated clicks for new modals, tabs, order actions & password toggles
@@ -4376,6 +4439,12 @@
         }
 
         if (e.target.closest('[data-action="do-logout"]')) {
+          if (window.NTNAuth && NTNAuth.ready && !state.user.isLocalDemo) {
+            NTNAuth.signOut().catch(() => {});
+          }
+          state.user.isLoggedIn = false;
+          state.user.isLocalDemo = false;
+          state.user.supabaseId = null;
           safeSetJSON(STORAGE_KEYS.session, null);
           syncExtendedAuthAndStats();
         }
