@@ -2,7 +2,7 @@
 <html lang="vi" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>Nhật Tinh Ngao – Trang Chủ, Các Tính Năng & Đăng Nhập</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -38,7 +38,14 @@
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     .dark * { scrollbar-color: #334155 transparent; }
     .dark ::-webkit-scrollbar-thumb { background: #334155; }
-    body { overflow-x: clip; }
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      overscroll-behavior-x: none;
+      touch-action: pan-y;
+    }
+    body { overflow-x: hidden; position: relative; }
     html.scroll-locked,
     body.scroll-locked {
       overflow: hidden !important;
@@ -57,6 +64,7 @@
       max-height: min(90dvh, 880px);
       display: flex;
       flex-direction: column;
+      max-width: 100%;
     }
     .modal-sheet-body {
       flex: 1 1 auto;
@@ -65,6 +73,66 @@
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
       touch-action: pan-y;
+    }
+    /* Kill page-level sideways drag; keep vertical scroll only */
+    .app-shell {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: hidden;
+      position: relative;
+    }
+    main,
+    .view-section,
+    header,
+    footer,
+    #mobileBottomNav,
+    .cq-wrap {
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: hidden;
+    }
+    .cq-cards {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .cq-cards > * {
+      min-width: 0;
+      max-width: 100%;
+      width: 100%;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    #orderPlatformChips,
+    #orderServiceChips,
+    #myOrderStatusFilters,
+    #featuredCategoriesGrid,
+    #homePlatformsGrid,
+    #orderServersList {
+      max-width: 100%;
+      min-width: 0;
+    }
+    #toastContainer {
+      left: 1rem;
+      right: 1rem;
+      width: auto;
+      max-width: none;
+    }
+    #toastContainer > * {
+      max-width: 100%;
+      word-break: break-word;
+    }
+    @media (max-width: 1023.98px) {
+      #sidebar {
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        height: 100dvh;
+        max-width: min(268px, 85vw);
+      }
     }
     @media (max-width: 639.98px) {
       .topbar-brand-text { display: none; }
@@ -85,11 +153,11 @@
     .cq-cards { display: none; }
     @container (max-width: 680px) {
       .cq-table-wrap { display: none; }
-      .cq-cards { display: grid; gap: 0.65rem; }
+      .cq-cards { display: grid; gap: 0.65rem; grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 767.98px) {
-      .cq-table-wrap { display: none; }
-      .cq-cards { display: grid; gap: 0.65rem; }
+      .cq-table-wrap { display: none; max-width: 100%; }
+      .cq-cards { display: grid; gap: 0.65rem; grid-template-columns: minmax(0, 1fr); width: 100%; }
     }
     input:user-invalid, textarea:user-invalid, select:user-invalid,
     .is-touched:invalid, .field-error {
@@ -123,14 +191,16 @@
     .site-photo-bg {
       position: fixed;
       inset: 0;
+      width: 100%;
+      max-width: 100%;
       z-index: 0;
       background:
         linear-gradient(180deg, rgba(15, 23, 42, 0.78) 0%, rgba(15, 23, 42, 0.58) 42%, rgba(15, 23, 42, 0.86) 100%),
         url('assets/hero-bg.jpg') 28% center / cover no-repeat;
       pointer-events: none;
+      transform: translateZ(0);
+      backface-visibility: hidden;
     }
-    /* Keep photo behind content without trapping sidebar z-index */
-    .app-shell { position: relative; }
     .hero-photo {
       min-height: min(82vh, 760px);
       /* Keep warrior visible on the left; text sits on the darker right */
@@ -1685,7 +1755,7 @@
   </div>
 
   <!-- Toast Container -->
-  <div id="toastContainer" class="fixed top-20 right-4 z-[60] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+  <div id="toastContainer" class="fixed top-20 z-[60] flex flex-col gap-2 pointer-events-none"></div>
 
   <script>
     // ================= GROUNDED DATA FROM https://nhattinhngao.com/home =================
@@ -2235,7 +2305,7 @@
         error: 'bg-rose-600 text-white',
         info: 'bg-slate-900 dark:bg-indigo-600 text-white'
       };
-      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-fade-up ${palette[type] || palette.info}`;
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-fade-up max-w-full break-words ${palette[type] || palette.info}`;
       el.textContent = msg;
       box.appendChild(el);
       setTimeout(() => {
@@ -3057,6 +3127,30 @@
       document.getElementById('closeSidebarBtn').addEventListener('click', closeSb);
       overlay.addEventListener('click', closeSb);
       overlay.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+      // Block sideways page drag / rubber-band that shifts layout pieces
+      (function lockHorizontalPagePan() {
+        let startX = 0;
+        let startY = 0;
+        const allowHorizontal = (el) => {
+          if (!el || !el.closest) return false;
+          return !!el.closest('[data-allow-x-scroll], .overflow-x-auto, .modal-sheet-body');
+        };
+        document.addEventListener('touchstart', (e) => {
+          if (!e.touches || e.touches.length !== 1) return;
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+        }, { passive: true });
+        document.addEventListener('touchmove', (e) => {
+          if (!e.touches || e.touches.length !== 1 || e.defaultPrevented) return;
+          if (allowHorizontal(e.target)) return;
+          const dx = e.touches[0].clientX - startX;
+          const dy = e.touches[0].clientY - startY;
+          if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
+            e.preventDefault();
+          }
+        }, { passive: false });
+      })();
 
       // Dismiss top notice
       document.getElementById('dismissNoticeBtn').addEventListener('click', () => {
@@ -4038,12 +4132,12 @@
       }
 
       function orderActionBtn(o) {
-        const reorderBtn = `<button type="button" data-reorder-order="${o.code}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap">Đặt lại</button>`;
+        const reorderBtn = `<button type="button" data-reorder-order="${o.code}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-[11px] font-bold transition cursor-pointer shrink-0">Đặt lại</button>`;
         if (o.status === 'Đang chạy') {
-          return `<div class="inline-flex items-center gap-1.5">${reorderBtn}<button type="button" data-cancel-order="${o.code}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap">Hủy & Hoàn</button></div>`;
+          return `<div class="flex flex-wrap items-center justify-end gap-1.5 min-w-0">${reorderBtn}<button type="button" data-cancel-order="${o.code}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition cursor-pointer shrink-0">Hủy & Hoàn</button></div>`;
         }
         if (o.status === 'Hoàn thành' && o.warranty) {
-          return `<div class="inline-flex items-center gap-1.5">${reorderBtn}<button type="button" data-warranty-order="${o.code}" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap">Bảo hành</button></div>`;
+          return `<div class="flex flex-wrap items-center justify-end gap-1.5 min-w-0">${reorderBtn}<button type="button" data-warranty-order="${o.code}" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition cursor-pointer shrink-0">Bảo hành</button></div>`;
         }
         return reorderBtn;
       }
@@ -4091,15 +4185,15 @@
           `).join('');
 
           oCards.innerHTML = filteredOrders.map(o => `
-            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 space-y-2 text-xs">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-extrabold text-indigo-600 dark:text-indigo-400">${o.code}</span>
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 space-y-2 text-xs min-w-0 max-w-full overflow-hidden">
+              <div class="flex items-center justify-between gap-2 min-w-0">
+                <span class="font-extrabold text-indigo-600 dark:text-indigo-400 truncate">${o.code}</span>
                 ${statusPill(o.status)}
               </div>
-              <div class="font-bold text-slate-900 dark:text-white">${o.service}</div>${orderRxBadgeInline(o)}
+              <div class="font-bold text-slate-900 dark:text-white break-words">${o.service}</div>${orderRxBadgeInline(o)}
               <div class="text-[11px] text-slate-500 truncate">${o.link}</div>
-              <div class="pt-1.5 border-t border-slate-200/60 dark:border-slate-700 flex items-center justify-between gap-2">
-                <span>SL: <b>${Number(o.qty).toLocaleString('vi-VN')}</b> · Chi phí: <b>${convertMoney(o.cost)}</b></span>
+              <div class="pt-1.5 border-t border-slate-200/60 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <span class="min-w-0 break-words">SL: <b>${Number(o.qty).toLocaleString('vi-VN')}</b> · Chi phí: <b>${convertMoney(o.cost)}</b></span>
                 ${orderActionBtn(o)}
               </div>
             </div>
@@ -4129,16 +4223,16 @@
           `).join('');
 
           dCards.innerHTML = myDepositsDB.map(d => `
-            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 space-y-1.5 text-xs">
-              <div class="flex items-center justify-between">
-                <span class="font-bold text-slate-800 dark:text-slate-100">${d.method}</span>
-                <span class="text-[11px] text-slate-400">${d.time}</span>
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 space-y-1.5 text-xs min-w-0 max-w-full overflow-hidden">
+              <div class="flex items-center justify-between gap-2 min-w-0">
+                <span class="font-bold text-slate-800 dark:text-slate-100 truncate">${d.method}</span>
+                <span class="text-[11px] text-slate-400 shrink-0">${d.time}</span>
               </div>
-              <div class="flex items-center justify-between text-slate-500">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-slate-500 min-w-0">
                 <span>Nạp: <b>${convertMoney(d.amount)}</b></span>
                 <span class="text-emerald-600 font-bold">KM: +${convertMoney(d.bonus)}</span>
               </div>
-              <div class="text-right font-extrabold text-blue-600 dark:text-blue-400">Thực nhận: ${convertMoney(d.received)}</div>
+              <div class="text-right font-extrabold text-blue-600 dark:text-blue-400 break-words">Thực nhận: ${convertMoney(d.received)}</div>
             </div>
           `).join('');
         }
