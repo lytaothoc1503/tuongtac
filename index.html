@@ -1044,6 +1044,16 @@
                     class="hidden w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm outline-none focus:border-indigo-500"></textarea>
                 </div>
 
+                <!-- Platform matcher: FB only shows FB services, etc. -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Nền tảng & dịch vụ khớp</label>
+                    <span id="orderPlatformMatchHint" class="text-[11px] text-slate-400 font-medium">Facebook → máy chủ Facebook</span>
+                  </div>
+                  <div id="orderPlatformChips" class="flex flex-wrap gap-1.5"></div>
+                  <div id="orderServiceChips" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
                 <!-- Step 2: Reaction Picker & Filter Bar -->
                 <div id="orderReactionsSection" class="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70 space-y-3">
                   <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1911,16 +1921,145 @@
       return `<span class="inline-flex ${sizeCls} shrink-0 align-middle" title="${m.label}">${m.svg}</span>`;
     }
 
-    const ORDER_SERVERS = [
-      { id: '1241148', label: '💰 Rẻ nhất · Quốc tế', name: 'Tăng Cảm Xúc Facebook (2K/ngày, tối đa 500K)', region: '🌍 Quốc tế', regionKey: 'global', price: 5.38, rate: '99%', eta: '~58 phút', warranty: 'Không BH', warrantyBool: false, min: 60, max: 100000, rxs: ['love', 'care'], defaultRx: 'love' },
-      { id: '1242127', label: '⚡ Quốc tế đủ cảm xúc', name: 'Tăng cảm xúc bài viết | Lên ngay | 10K/ngày', region: '🌍 Quốc tế', regionKey: 'global', price: 8.09, rate: '98%', eta: '~22 phút', warranty: 'Không BH', warrantyBool: false, min: 40, max: 300000, rxs: ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'], defaultRx: 'like' },
-      { id: '1246609', label: '🛡 Bảo hành 3 ngày', name: 'Tăng Like Facebook quốc tế (20k/ngày, tối đa 100k)', region: '🌍 Quốc tế', regionKey: 'global', price: 9.17, rate: '100%', eta: '~44 phút', warranty: 'BH 3 ngày', warrantyBool: true, min: 30, max: 100000, rxs: ['like'], defaultRx: 'like' },
-      { id: '1240636', label: '🇻🇳 Việt phổ biến', name: 'Facebook | Tăng Cảm Xúc Post | Tối đa 50K | 5K/Ngày', region: '🇻🇳 Việt', regionKey: 'vn', price: 15.6, rate: '97%', eta: '~19 phút', warranty: 'Không BH', warrantyBool: false, min: 20, max: 50000, rxs: ['like', 'love', 'care', 'haha', 'wow'], defaultRx: 'love' },
-      { id: '1241343', label: '🇻🇳 Cảm xúc Việt nhanh', name: 'FB Cảm Xúc Việt • Tối đa 100K • 10K/ngày', region: '🇻🇳 Việt', regionKey: 'vn', price: 17.57, rate: '98%', eta: '~20 phút', warranty: 'Không BH', warrantyBool: false, min: 20, max: 50000, rxs: ['like', 'love', 'haha', 'wow', 'sad'], defaultRx: 'like' },
-      { id: '1241758', label: '😡 Phẫn nộ / Buồn (BH 30 ngày)', name: 'Tăng Cảm Xúc Phẫn Nộ & Buồn Facebook (BH 30 ngày)', region: '🌍 Quốc tế', regionKey: 'global', price: 23.55, rate: '97%', eta: '~19 phút', warranty: 'BH 30 ngày', warrantyBool: true, min: 20, max: 500000, rxs: ['angry', 'sad'], defaultRx: 'angry' },
-      { id: '1240975', label: '⭐ Khuyên dùng (Mix)', name: 'Like - Love - Haha - Wow - Care (Trộn sẵn nhiều cảm xúc)', region: '🇻🇳 Việt', regionKey: 'vn', price: 24.25, rate: '99%', eta: '~34 phút', warranty: 'Không BH', warrantyBool: false, min: 50, max: 500000, rxs: ['mix', 'like', 'love', 'care', 'haha', 'wow'], defaultRx: 'mix' },
-      { id: '1240915', label: '👑 Cảm xúc Việt VIP', name: 'Facebook | Tăng Cảm Xúc Post VIP | Tối đa 100K | 10K/Ngày', region: '🇻🇳 Việt', regionKey: 'vn', price: 25.29, rate: '100%', eta: '~24 phút', warranty: 'Không BH', warrantyBool: false, min: 20, max: 500000, rxs: ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'], defaultRx: 'care' }
+    const FB_REACTION_SERVERS = [
+      { id: '1241148', platform: 'facebook', service: 'Tăng Like Bài Viết', label: '💰 Rẻ nhất · Quốc tế', name: 'Tăng Cảm Xúc Facebook (2K/ngày, tối đa 500K)', region: '🌍 Quốc tế', regionKey: 'global', price: 5.38, rate: '99%', eta: '~58 phút', warranty: 'Không BH', warrantyBool: false, min: 60, max: 100000, rxs: ['love', 'care'], defaultRx: 'love' },
+      { id: '1242127', platform: 'facebook', service: 'Tăng Like Bài Viết', label: '⚡ Quốc tế đủ cảm xúc', name: 'Tăng cảm xúc bài viết | Lên ngay | 10K/ngày', region: '🌍 Quốc tế', regionKey: 'global', price: 8.09, rate: '98%', eta: '~22 phút', warranty: 'Không BH', warrantyBool: false, min: 40, max: 300000, rxs: ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'], defaultRx: 'like' },
+      { id: '1246609', platform: 'facebook', service: 'Tăng Like Bài Viết', label: '🛡 Bảo hành 3 ngày', name: 'Tăng Like Facebook quốc tế (20k/ngày, tối đa 100k)', region: '🌍 Quốc tế', regionKey: 'global', price: 9.17, rate: '100%', eta: '~44 phút', warranty: 'BH 3 ngày', warrantyBool: true, min: 30, max: 100000, rxs: ['like'], defaultRx: 'like' },
+      { id: '1240636', platform: 'facebook', service: 'Tăng Like Bài Viết', label: '🇻🇳 Việt phổ biến', name: 'Facebook | Tăng Cảm Xúc Post | Tối đa 50K | 5K/Ngày', region: '🇻🇳 Việt', regionKey: 'vn', price: 15.6, rate: '97%', eta: '~19 phút', warranty: 'Không BH', warrantyBool: false, min: 20, max: 50000, rxs: ['like', 'love', 'care', 'haha', 'wow'], defaultRx: 'love' },
+      { id: '1241343', platform: 'facebook', service: 'Tăng Like Bài Viết', label: '🇻🇳 Cảm xúc Việt nhanh', name: 'FB Cảm Xúc Việt • Tối đa 100K • 10K/ngày', region: '🇻🇳 Việt', regionKey: 'vn', price: 17.57, rate: '98%', eta: '~20 phút', warranty: 'Không BH', warrantyBool: false, min: 20, max: 50000, rxs: ['like', 'love', 'haha', 'wow', 'sad'], defaultRx: 'like' },
+      { id: '1241758', platform: 'facebook', service: 'Tăng Like Bài Viết', label: '😡 Phẫn nộ / Buồn (BH 30 ngày)', name: 'Tăng Cảm Xúc Phẫn Nộ & Buồn Facebook (BH 30 ngày)', region: '🌍 Quốc tế', regionKey: 'global', price: 23.55, rate: '97%', eta: '~19 phút', warranty: 'BH 30 ngày', warrantyBool: true, min: 20, max: 500000, rxs: ['angry', 'sad'], defaultRx: 'angry' },
+      { id: '1240975', platform: 'facebook', service: 'Tăng Like Bài Viết', label: '⭐ Khuyên dùng (Mix)', name: 'Like - Love - Haha - Wow - Care (Trộn sẵn nhiều cảm xúc)', region: '🇻🇳 Việt', regionKey: 'vn', price: 24.25, rate: '99%', eta: '~34 phút', warranty: 'Không BH', warrantyBool: false, min: 50, max: 500000, rxs: ['mix', 'like', 'love', 'care', 'haha', 'wow'], defaultRx: 'mix' },
+      { id: '1240915', platform: 'facebook', service: 'Tăng Like Bài Viết', label: '👑 Cảm xúc Việt VIP', name: 'Facebook | Tăng Cảm Xúc Post VIP | Tối đa 100K | 10K/Ngày', region: '🇻🇳 Việt', regionKey: 'vn', price: 25.29, rate: '100%', eta: '~24 phút', warranty: 'Không BH', warrantyBool: false, min: 20, max: 500000, rxs: ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry'], defaultRx: 'care' }
     ];
+
+    function classifyServiceKind(serviceName) {
+      const t = stripTones(serviceName || '');
+      if (/(cam xuc|like bai viet|vip like|tim Instagram|luot thich|twitter likes|threads likes)/.test(t) && !/(binh luan|comment|theo doi|follow|share|chia se|view|luot xem|live|story|fanpage|thanh vien|sub|dang ky)/.test(t)) {
+        return 'reactions';
+      }
+      if (/(binh luan|comment)/.test(t)) return 'comment';
+      if (/(chia se|share|repost|reshare|retweet)/.test(t)) return 'share';
+      if (/(luot xem|view|mat live|livestream|impressions|4000h)/.test(t)) return 'view';
+      if (/(story)/.test(t)) return 'story';
+      if (/(luu|save|tai video)/.test(t)) return 'save';
+      if (/(danh gia|maps)/.test(t)) return 'review';
+      if (/(diem pk)/.test(t)) return 'pk';
+      if (/(theo doi|follow|sub|fanpage|thanh vien|dang ky|member)/.test(t)) return 'follow';
+      return 'metric';
+    }
+
+    function buildOrderServersCatalog() {
+      const servers = FB_REACTION_SERVERS.map(s => ({ ...s, kind: 'reactions' }));
+      const coveredFbReaction = new Set(['tăng like bài viết', 'vip like facebook']);
+      let seq = 3001000;
+      const priceSeed = {
+        reactions: [9.5, 14, 22],
+        follow: [18, 32, 48],
+        comment: [12, 20, 28],
+        share: [10, 16, 24],
+        view: [2.5, 5.5, 9],
+        story: [8, 15, 21],
+        save: [7, 12, 18],
+        review: [35, 55, 80],
+        pk: [20, 35, 50],
+        metric: [11, 19, 27]
+      };
+      const rxByKind = {
+        reactions: ['like', 'love', 'care', 'haha', 'wow'],
+        follow: [],
+        comment: [],
+        share: [],
+        view: [],
+        story: ['like', 'love', 'care', 'haha', 'wow'],
+        save: [],
+        review: [],
+        pk: [],
+        metric: []
+      };
+
+      PLATFORMS.forEach(p => {
+        p.count = p.services.length;
+        p.services.forEach((sv, idx) => {
+          const kind = classifyServiceKind(sv);
+          if (p.key === 'facebook' && kind === 'reactions' && coveredFbReaction.has(sv.toLowerCase())) {
+            return;
+          }
+          if (p.key === 'facebook' && kind === 'reactions' && /like bài viết|cảm xúc/i.test(sv)) {
+            // Keep curated FB reaction pack for like/cảm xúc titles
+            return;
+          }
+          const prices = priceSeed[kind] || priceSeed.metric;
+          const rxs = (p.key === 'facebook' && (kind === 'reactions' || kind === 'story'))
+            ? (rxByKind[kind] || [])
+            : ((kind === 'reactions' && p.key !== 'youtube') ? ['love', 'like'] : (kind === 'reactions' ? ['like'] : []));
+          prices.forEach((price, pi) => {
+            const regionKey = pi === 1 ? 'vn' : 'global';
+            servers.push({
+              id: String(seq++),
+              platform: p.key,
+              service: sv,
+              kind,
+              label: pi === 0 ? '💰 Phổ biến' : (pi === 1 ? '🇻🇳 Việt' : '⚡ Nhanh'),
+              name: `${p.name} · ${sv} · Gói ${pi + 1}`,
+              region: regionKey === 'vn' ? '🇻🇳 Việt' : '🌍 Quốc tế',
+              regionKey,
+              price,
+              rate: `${97 + ((idx + pi) % 4)}%`,
+              eta: `~${15 + (idx + pi) * 3} phút`,
+              warranty: pi === 2 ? 'BH 7 ngày' : 'Không BH',
+              warrantyBool: pi === 2,
+              min: kind === 'view' ? 100 : 20,
+              max: kind === 'view' ? 1000000 : 200000,
+              rxs,
+              defaultRx: rxs[0] || null
+            });
+          });
+        });
+      });
+      return servers;
+    }
+
+    const ORDER_SERVERS = buildOrderServersCatalog();
+
+    function detectPlatformKey(title) {
+      const t = stripTones(title || '');
+      if (/tiktok|tik tok/.test(t)) return 'tiktok';
+      if (/youtube|youtu/.test(t)) return 'youtube';
+      if (/instagram|insta/.test(t)) return 'instagram';
+      if (/twitter|\bx\b|retweet|impressions/.test(t)) return 'twitter';
+      if (/threads/.test(t)) return 'threads';
+      if (/shopee/.test(t)) return 'shopee';
+      if (/google|maps/.test(t)) return 'google';
+      if (/facebook|fanpage|\bfb\b|cam xuc/.test(t)) return 'facebook';
+      return state.orderPlatform || 'facebook';
+    }
+
+    function matchServiceTitle(server, title) {
+      const q = stripTones(title || '');
+      const service = stripTones(server.service || '');
+      if (!q) return true;
+      if (!service) return false;
+      const qCore = q
+        .replace(/\b(facebook|tiktok|youtube|instagram|twitter|threads|shopee|google|dich vu)\b/g, ' ')
+        .replace(/[()]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (q.includes(service) || service.includes(qCore) || qCore.includes(service)) return true;
+      const tokens = qCore.split(/\s+/).filter(tok => tok.length > 2);
+      if (!tokens.length) return false;
+      const hit = tokens.filter(tok => service.includes(tok)).length;
+      return hit >= Math.ceil(tokens.length * 0.7);
+    }
+
+    function getServersForActiveContext() {
+      const platform = state.orderPlatform || 'facebook';
+      let list = ORDER_SERVERS.filter(s => s.platform === platform);
+      if (state.orderServiceTitle) {
+        const matched = list.filter(s => matchServiceTitle(s, state.orderServiceTitle));
+        if (matched.length) list = matched;
+      }
+      return list;
+    }
 
     // ================= APP STATE =================
     const state = {
@@ -1930,6 +2069,8 @@
       calcSvId: '1241148',
       calcRx: 'love',
       orderSvId: '1240636',
+      orderPlatform: 'facebook',
+      orderServiceTitle: 'Tăng Like Bài Viết Facebook',
       orderRxFilter: 'all',
       orderRegionFilter: 'all',
       orderMultiRx: false,
@@ -2317,21 +2458,38 @@
 
     function renderSidebarPlatforms() {
       const wrap = document.getElementById('sidebarPlatformsList');
-      wrap.innerHTML = PLATFORMS.map(p => `
+      wrap.innerHTML = PLATFORMS.map(p => {
+        p.count = p.services.length;
+        const isActivePlatform = state.orderPlatform === p.key && state.activeView === 'order';
+        const openSub = isActivePlatform;
+        return `
         <div class="sb-group" data-keywords="${stripTones(p.name + ' ' + p.services.join(' '))}">
-          <button type="button" data-collapse="sb-plat-${p.key}" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer">
+          <button type="button" data-collapse="sb-plat-${p.key}" data-focus-platform="${p.key}" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer ${
+            isActivePlatform
+              ? 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300'
+              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }">
             <span class="w-5 h-5 rounded-md ${p.badgeBg} text-white font-bold text-[10px] flex items-center justify-center shrink-0">${p.short}</span>
             <span class="flex-1 text-left">${p.name}</span>
-            <span class="text-[10px] text-slate-400">${p.count}</span>
-            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400 sb-chev transition-transform"></i>
+            <span class="text-[10px] ${isActivePlatform ? 'text-blue-500' : 'text-slate-400'}">${p.services.length}</span>
+            <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-400 sb-chev transition-transform ${openSub ? 'rotate-90' : ''}"></i>
           </button>
-          <div id="sb-plat-${p.key}" class="sb-sub hidden pl-4 mt-1 space-y-0.5">
-            ${p.services.slice(0, 6).map(sv => `
-              <button type="button" data-quick-service="${sv} (${p.name})" class="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600 truncate">• ${sv}</button>
-            `).join('')}
+          <div id="sb-plat-${p.key}" class="sb-sub ${openSub ? '' : 'hidden'} pl-4 mt-1 space-y-0.5 max-h-56 overflow-y-auto">
+            ${p.services.map(sv => {
+              const title = `${sv} (${p.name})`;
+              const activeSvc = isActivePlatform && stripTones(state.orderServiceTitle || '').includes(stripTones(sv));
+              return `
+              <button type="button" data-quick-service="${title}" class="w-full text-left px-3 py-1.5 rounded-lg text-xs truncate cursor-pointer ${
+                activeSvc
+                  ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-semibold'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600'
+              }">• ${sv}</button>`;
+            }).join('')}
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
+      lucide.createIcons();
     }
 
     // ================= RENDER FEATURES & CALCULATOR =================
@@ -2345,11 +2503,37 @@
         }`;
       });
 
+      const grid = document.getElementById('featuresGrid');
+      if (state.featureTab === 'social') {
+        grid.innerHTML = PLATFORMS.map(p => `
+          <div class="p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70 flex flex-col gap-3 hover:border-indigo-400 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-9 h-9 rounded-xl ${p.badgeBg} text-white font-bold text-xs flex items-center justify-center shrink-0">${p.short}</span>
+                <div class="min-w-0">
+                  <h3 class="font-extrabold text-base text-slate-900 dark:text-white truncate">${p.name}</h3>
+                  <p class="text-[11px] text-slate-500">${p.services.length} dịch vụ khớp · ${ORDER_SERVERS.filter(s => s.platform === p.key).length} máy chủ</p>
+                </div>
+              </div>
+              <button type="button" data-order-platform="${p.key}" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white text-[11px] font-extrabold cursor-pointer shrink-0">Đặt đơn</button>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${p.desc}</p>
+            <div class="flex flex-wrap gap-1.5">
+              ${p.services.map(sv => `
+                <button type="button" data-quick-service="${sv} (${p.name})" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-indigo-400 cursor-pointer">${sv}</button>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+        lucide.createIcons();
+        return;
+      }
+
       const items = state.featureTab === 'all'
         ? CORE_FEATURES
         : CORE_FEATURES.filter(f => f.cat === state.featureTab);
 
-      document.getElementById('featuresGrid').innerHTML = items.map(f => `
+      grid.innerHTML = items.map(f => `
         <div class="p-5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70 flex flex-col justify-between gap-4 hover:border-indigo-400 transition">
           <div class="space-y-2.5">
             <div class="flex items-center justify-between gap-2">
@@ -2439,28 +2623,35 @@
 
     function applyServiceContextToOrderView(rawTitle) {
       const title = rawTitle || 'Tăng Like Bài Viết Facebook';
-      document.getElementById('orderServiceHeading').textContent = title.startsWith('Dịch vụ ') ? title : ('Dịch vụ ' + title);
-      const t = stripTones(title);
+      const cleanTitle = title.replace(/^Dịch vụ\s+/i, '').trim();
+      state.orderPlatform = detectPlatformKey(cleanTitle);
+      state.orderServiceTitle = cleanTitle;
+      const platformMeta = PLATFORMS.find(p => p.key === state.orderPlatform);
+      const heading = platformMeta
+        ? `Dịch vụ ${cleanTitle.includes(platformMeta.name) ? cleanTitle : `${cleanTitle} (${platformMeta.name})`}`
+        : (`Dịch vụ ${cleanTitle}`);
+      document.getElementById('orderServiceHeading').textContent = heading;
+      const t = stripTones(cleanTitle);
+      const kind = classifyServiceKind(cleanTitle);
+      const isFb = state.orderPlatform === 'facebook';
 
-      const isNonReactionMetric = /(theo doi|follow|sub|dang ky kenh|binh luan|comment|chia se|share|repost|reshare|luot xem|view|mat live|livestream|thanh vien|member|luu|save|tai video|diem pk|impressions|danh gia|maps)/.test(t) && !/like cho binh luan/.test(t);
-      const isFb = /(facebook|fanpage|cam xuc|fb)/.test(t) || (!/(tiktok|youtube|instagram|twitter|threads|shopee|google)/.test(t));
-
-      if (isNonReactionMetric) {
+      if (kind !== 'reactions' && kind !== 'story') {
         state.orderServiceMode = 'direct_metric';
         state.orderMultiRx = false;
         state.orderRxFilter = 'all';
         state.orderSelectedRxs = [];
-        if (/(binh luan|comment)/.test(t)) state.orderDirectBadge = '💬 Tăng Bình luận Seeding tự nhiên';
-        else if (/(luot xem|view|mat live|livestream|impressions)/.test(t)) state.orderDirectBadge = '👁️ Tăng Lượt xem / Mắt Livestream';
-        else if (/(chia se|share|repost|reshare)/.test(t)) state.orderDirectBadge = '🔄 Tăng Lượt Chia sẻ / Repost';
-        else if (/(danh gia|maps)/.test(t)) state.orderDirectBadge = '⭐ Đánh giá 5 Sao Người Việt';
-        else if (/(luu|save|tai video)/.test(t)) state.orderDirectBadge = '🔖 Tăng Lượt Lưu / Tải Video';
-        else state.orderDirectBadge = '👥 Tăng Người Theo Dõi / Sub / Thành viên';
+        if (kind === 'comment') state.orderDirectBadge = `💬 ${platformMeta ? platformMeta.name + ' · ' : ''}Tăng Bình luận`;
+        else if (kind === 'view') state.orderDirectBadge = `👁️ ${platformMeta ? platformMeta.name + ' · ' : ''}Tăng Lượt xem / Live`;
+        else if (kind === 'share') state.orderDirectBadge = `🔄 ${platformMeta ? platformMeta.name + ' · ' : ''}Tăng Chia sẻ / Repost`;
+        else if (kind === 'review') state.orderDirectBadge = '⭐ Đánh giá 5 Sao Người Việt';
+        else if (kind === 'save') state.orderDirectBadge = `🔖 ${platformMeta ? platformMeta.name + ' · ' : ''}Tăng Lượt Lưu / Tải`;
+        else if (kind === 'pk') state.orderDirectBadge = '⚔️ Tăng điểm PK TikTok';
+        else state.orderDirectBadge = `👥 ${platformMeta ? platformMeta.name + ' · ' : ''}Theo dõi / Sub / Thành viên`;
       } else if (!isFb) {
         state.orderServiceMode = 'platform_like';
         state.orderMultiRx = false;
         state.orderRxFilter = 'all';
-        if (/youtube/.test(t)) {
+        if (state.orderPlatform === 'youtube') {
           state.orderAllowedRxs = ['like'];
           state.orderSelectedRxs = ['like'];
         } else {
@@ -2472,9 +2663,56 @@
         state.orderAllowedRxs = ['like', 'love', 'care', 'haha', 'wow', 'sad', 'angry', 'mix'];
         if (!state.orderSelectedRxs.length) state.orderSelectedRxs = ['love'];
       }
+
+      const scoped = getServersForActiveContext();
+      if (scoped.length && !scoped.some(s => s.id === state.orderSvId)) {
+        state.orderSvId = scoped[0].id;
+      }
+
       const mt = document.getElementById('orderMultiRxToggle');
       if (mt) mt.checked = state.orderMultiRx;
       renderOrderServers();
+      renderSidebarPlatforms();
+      renderOrderPlatformChips();
+    }
+
+    function renderOrderPlatformChips() {
+      const host = document.getElementById('orderPlatformChips');
+      const serviceHost = document.getElementById('orderServiceChips');
+      const hint = document.getElementById('orderPlatformMatchHint');
+      const platformMeta = PLATFORMS.find(p => p.key === state.orderPlatform);
+      if (hint && platformMeta) {
+        hint.textContent = `${platformMeta.name} → ${platformMeta.services.length} dịch vụ menu · chỉ máy chủ ${platformMeta.name}`;
+      }
+      if (host) {
+        host.innerHTML = PLATFORMS.map(p => {
+          const act = p.key === state.orderPlatform;
+          return `
+            <button type="button" data-order-platform="${p.key}" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+              act
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
+            }">
+              <span class="w-4 h-4 rounded ${p.badgeBg} text-white text-[9px] flex items-center justify-center">${p.short}</span>
+              <span>${p.name}</span>
+              <span class="${act ? 'text-indigo-100' : 'text-slate-400'}">${p.services.length}</span>
+            </button>
+          `;
+        }).join('');
+      }
+      if (serviceHost && platformMeta) {
+        serviceHost.innerHTML = platformMeta.services.map(sv => {
+          const title = `${sv} (${platformMeta.name})`;
+          const act = stripTones(state.orderServiceTitle || '').includes(stripTones(sv));
+          return `
+            <button type="button" data-quick-service="${title}" class="px-2 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
+              act
+                ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-500 text-blue-700 dark:text-blue-300'
+                : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-400'
+            }">${sv}</button>
+          `;
+        }).join('');
+      }
     }
 
     function renderOrderServers() {
@@ -2486,11 +2724,12 @@
         }`;
       });
 
-      // Count servers per reaction under active region
-      const regionList = ORDER_SERVERS.filter(sv => state.orderRegionFilter === 'all' || sv.regionKey === state.orderRegionFilter);
+      const scopedServers = getServersForActiveContext();
+      // Count servers per reaction under active region + platform/service scope
+      const regionList = scopedServers.filter(sv => state.orderRegionFilter === 'all' || sv.regionKey === state.orderRegionFilter);
       const counts = { all: regionList.length };
       REACTION_ORDER.forEach(rk => {
-        counts[rk] = regionList.filter(sv => sv.rxs.includes(rk)).length;
+        counts[rk] = regionList.filter(sv => (sv.rxs || []).includes(rk)).length;
       });
 
       // Render Reaction Grid dynamically matched to the active service category
@@ -2566,10 +2805,11 @@
       // Filter servers
       let visibleServers = regionList.filter(sv => {
         if (state.orderMultiRx && state.orderSelectedRxs.length > 1) {
-          return sv.rxs.includes('mix') || state.orderSelectedRxs.every(r => sv.rxs.includes(r));
+          const rxs = sv.rxs || [];
+          return rxs.includes('mix') || state.orderSelectedRxs.every(r => rxs.includes(r));
         }
         if (state.orderRxFilter !== 'all') {
-          return sv.rxs.includes(state.orderRxFilter);
+          return (sv.rxs || []).includes(state.orderRxFilter);
         }
         return true;
       });
@@ -2579,11 +2819,11 @@
         state.orderSvId = visibleServers[0].id;
       }
 
-      const activeSv = ORDER_SERVERS.find(s => s.id === state.orderSvId) || visibleServers[0];
-      if (state.orderServiceMode === 'fb_reactions' && !state.orderMultiRx) {
+      const activeSv = visibleServers.find(s => s.id === state.orderSvId) || visibleServers[0] || scopedServers[0];
+      if (activeSv && state.orderServiceMode === 'fb_reactions' && !state.orderMultiRx && activeSv.rxs && activeSv.rxs.length) {
         const curRx = state.orderSelectedRxs[0];
         if (!curRx || !activeSv.rxs.includes(curRx)) {
-          state.orderSelectedRxs = [state.orderRxFilter !== 'all' && activeSv.rxs.includes(state.orderRxFilter) ? state.orderRxFilter : activeSv.defaultRx];
+          state.orderSelectedRxs = [state.orderRxFilter !== 'all' && activeSv.rxs.includes(state.orderRxFilter) ? state.orderRxFilter : (activeSv.defaultRx || activeSv.rxs[0])];
         }
       }
 
@@ -2594,13 +2834,35 @@
           : formatSelectedRxBadges(state.orderSelectedRxs);
       }
 
+      const platformMeta = PLATFORMS.find(p => p.key === state.orderPlatform);
       const cntEl = document.getElementById('orderVisibleSvCount');
-      if (cntEl) cntEl.textContent = `Hiển thị ${visibleServers.length}/${ORDER_SERVERS.length} máy chủ`;
+      if (cntEl) {
+        cntEl.textContent = `${platformMeta ? platformMeta.name : 'Nền tảng'}: ${visibleServers.length}/${scopedServers.length} máy chủ · menu ${platformMeta ? platformMeta.services.length : 0} dịch vụ`;
+      }
 
       const wrap = document.getElementById('orderServersList');
       wrap.innerHTML = visibleServers.map(sv => {
         const act = sv.id === state.orderSvId;
         const unitStr = typeof window.__lvConvertMoney === 'function' ? window.__lvConvertMoney(sv.price) : `${sv.price} ₫`;
+        const rxBlock = (sv.rxs && sv.rxs.length)
+          ? `<div class="pl-6 flex flex-wrap items-center gap-1.5">
+              <span class="text-[10.5px] font-semibold text-slate-400 mr-0.5">Cảm xúc hỗ trợ:</span>
+              ${sv.rxs.map(rk => {
+                const m = REACTION_META[rk];
+                const chipActive = act && state.orderSelectedRxs.includes(rk);
+                return `
+                  <button type="button" data-sv-rx-chip="${sv.id}:${rk}" class="px-2 py-0.5 rounded-full border text-[10.5px] font-bold inline-flex items-center gap-1 transition cursor-pointer ${
+                    chipActive
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
+                  }">
+                    ${rxIconHtml(rk, 'w-3.5 h-3.5')}
+                    <span>${m.short}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>`
+          : `<div class="pl-6 text-[11px] text-slate-500 dark:text-slate-400">Gói theo số lượng · ${sv.service || (platformMeta && platformMeta.name) || ''}</div>`;
         return `
           <div data-order-sv="${sv.id}" class="p-3.5 rounded-xl border transition cursor-pointer space-y-2 ${
             act
@@ -2620,23 +2882,7 @@
               </div>
               <span class="font-extrabold text-sm text-indigo-600 dark:text-indigo-400 shrink-0 whitespace-nowrap">${unitStr}</span>
             </div>
-            <div class="pl-6 flex flex-wrap items-center gap-1.5">
-              <span class="text-[10.5px] font-semibold text-slate-400 mr-0.5">Cảm xúc hỗ trợ:</span>
-              ${sv.rxs.map(rk => {
-                const m = REACTION_META[rk];
-                const chipActive = act && state.orderSelectedRxs.includes(rk);
-                return `
-                  <button type="button" data-sv-rx-chip="${sv.id}:${rk}" class="px-2 py-0.5 rounded-full border text-[10.5px] font-bold inline-flex items-center gap-1 transition cursor-pointer ${
-                    chipActive
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                      : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
-                  }">
-                    ${rxIconHtml(rk, 'w-3.5 h-3.5')}
-                    <span>${m.short}</span>
-                  </button>
-                `;
-              }).join('')}
-            </div>
+            ${rxBlock}
           </div>
         `;
       }).join('');
@@ -2744,7 +2990,7 @@
       renderSidebarPlatforms();
       renderFeaturesGrid();
       renderCalculator();
-      renderOrderServers();
+      applyServiceContextToOrderView(state.orderServiceTitle || 'Tăng Like Bài Viết Facebook');
       refreshDraftBanner();
 
       // Check initial hash
@@ -3119,6 +3365,29 @@
           state.authMode = authModeBtn.getAttribute('data-auth-mode');
           renderAuthMode();
           return;
+        }
+
+        const orderPlatBtn = e.target.closest('[data-order-platform]');
+        if (orderPlatBtn) {
+          const key = orderPlatBtn.getAttribute('data-order-platform');
+          const p = PLATFORMS.find(x => x.key === key);
+          if (p) {
+            applyServiceContextToOrderView(`${p.services[0]} (${p.name})`);
+            navigateTo('order');
+            if (window.innerWidth < 1024) closeSb();
+            showToast(`Đã lọc dịch vụ ${p.name} (${p.services.length})`, 'info');
+          }
+          return;
+        }
+
+        const focusPlat = e.target.closest('[data-focus-platform]');
+        if (focusPlat && !e.target.closest('[data-quick-service]')) {
+          const key = focusPlat.getAttribute('data-focus-platform');
+          const p = PLATFORMS.find(x => x.key === key);
+          // Let collapse toggle run below; also sync order filter when already on order page
+          if (p && state.activeView === 'order') {
+            applyServiceContextToOrderView(`${p.services[0]} (${p.name})`);
+          }
         }
 
         const collapseBtn = e.target.closest('[data-collapse]');
