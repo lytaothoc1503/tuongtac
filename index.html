@@ -39,8 +39,38 @@
     .dark * { scrollbar-color: #334155 transparent; }
     .dark ::-webkit-scrollbar-thumb { background: #334155; }
     body { overflow-x: clip; }
+    html.scroll-locked,
+    body.scroll-locked {
+      overflow: hidden !important;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+    body.scroll-locked {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 100%;
+      top: var(--scroll-lock-y, 0px);
+    }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .modal-sheet {
+      max-height: min(90dvh, 880px);
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-sheet-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+    }
+    @media (max-width: 639.98px) {
+      .topbar-brand-text { display: none; }
+      #topbarAuthArea [data-open-auth-modal="register"] { display: none; }
+      #topbarAuthArea [data-action="do-logout"] { display: none; }
+    }
     @keyframes fadeUp {
       from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
@@ -99,7 +129,8 @@
         url('assets/hero-bg.jpg') 28% center / cover no-repeat;
       pointer-events: none;
     }
-    .app-shell { position: relative; z-index: 1; }
+    /* Keep photo behind content without trapping sidebar z-index */
+    .app-shell { position: relative; }
     .hero-photo {
       min-height: min(82vh, 760px);
       /* Keep warrior visible on the left; text sits on the darker right */
@@ -117,12 +148,12 @@
 <body class="bg-[#f4f6fb] text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased pb-16 lg:pb-0">
   <div class="site-photo-bg" aria-hidden="true"></div>
 
-  <!-- Mobile Sidebar Backdrop -->
-  <div id="sidebarOverlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden lg:hidden"></div>
+  <!-- Mobile Sidebar Backdrop (must sit above page chrome, below sidebar) -->
+  <div id="sidebarOverlay" class="fixed inset-0 bg-slate-900/55 backdrop-blur-xs z-[45] hidden lg:hidden" aria-hidden="true"></div>
 
   <div class="app-shell min-h-screen flex">
     <!-- ================= LEFT SIDEBAR (Inspired by Nhật Tinh Ngao) ================= -->
-    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[268px] shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-r border-slate-200/80 dark:border-slate-800 flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-[55] h-[100dvh] w-[268px] max-w-[85vw] shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out pb-[env(safe-area-inset-bottom)]" role="dialog" aria-modal="true" aria-label="Menu điều hướng">
       <!-- Brand Logo (Thumbs-up NHẬT TINH NGAO style) -->
       <div class="h-16 px-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 shrink-0">
         <button type="button" data-nav="home" class="flex items-center gap-2.5 text-left group cursor-pointer">
@@ -250,22 +281,22 @@
       </div>
 
       <!-- Sticky Topbar -->
-      <header class="sticky top-0 z-30 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5 sm:gap-2">
-          <button id="openSidebarBtn" type="button" class="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" aria-label="Menu">
+      <header class="sticky top-0 z-30 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-2.5 sm:px-6 flex items-center justify-between gap-1.5 overflow-hidden">
+        <div class="flex items-center gap-0.5 sm:gap-2 min-w-0">
+          <button id="openSidebarBtn" type="button" class="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">
             <i data-lucide="menu" class="w-5 h-5"></i>
           </button>
-          <button type="button" data-nav="home" class="inline-flex items-center gap-2 px-1.5 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0 whitespace-nowrap" title="Trang chủ Nhật Tinh Ngao">
+          <button type="button" data-nav="home" class="inline-flex items-center gap-2 px-1.5 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0" title="Trang chủ Nhật Tinh Ngao">
             <span class="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
               <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current"><path d="M2 20h2c.55 0 1-.45 1-1v-9c0-.55-.45-1-1-1H2v11zm19.83-7.12c.11-.25.17-.52.17-.8V11c0-1.1-.9-2-2-2h-5.5l.92-4.65c.05-.22.02-.46-.08-.66-.23-.45-.52-.86-.88-1.22L14 2 7.59 8.41C7.21 8.79 7 9.3 7 9.83v7.84C7 18.95 8.05 20 9.34 20h8.11c.7 0 1.36-.37 1.72-.97l2.66-6.15z"/></svg>
             </span>
-            <span class="font-black text-xs sm:text-sm tracking-tight text-slate-900 dark:text-white">Nhật Tinh Ngao</span>
+            <span class="topbar-brand-text font-black text-xs sm:text-sm tracking-tight text-slate-900 dark:text-white whitespace-nowrap">Nhật Tinh Ngao</span>
           </button>
-          <button id="themeToggleBtn" type="button" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" title="Chuyển giao diện Sáng / Tối">
+          <button id="themeToggleBtn" type="button" class="hidden sm:inline-flex p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" title="Chuyển giao diện Sáng / Tối">
             <i data-lucide="moon" class="w-5 h-5 block dark:hidden"></i>
             <i data-lucide="sun" class="w-5 h-5 hidden dark:block text-amber-400"></i>
           </button>
-          <button id="minimalToggleBtn" type="button" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" title="Bật / tắt chế độ tối giản" aria-pressed="false">
+          <button id="minimalToggleBtn" type="button" class="hidden sm:inline-flex p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" title="Bật / tắt chế độ tối giản" aria-pressed="false">
             <i data-lucide="minimize-2" class="w-5 h-5"></i>
           </button>
         </div>
@@ -287,8 +318,8 @@
         </nav>
 
         <!-- Right Controls -->
-        <div class="flex items-center gap-1.5 sm:gap-2">
-          <button id="openSearchModalBtn" type="button" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer" title="Tìm kiếm dịch vụ">
+        <div class="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0">
+          <button id="openSearchModalBtn" type="button" class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0" title="Tìm kiếm dịch vụ">
             <i data-lucide="search" class="w-5 h-5"></i>
           </button>
 
@@ -329,7 +360,7 @@
           </div>
 
           <!-- Dynamic Topbar Auth Area -->
-          <div id="topbarAuthArea" class="flex items-center gap-1.5"></div>
+          <div id="topbarAuthArea" class="flex items-center gap-1 sm:gap-1.5 min-w-0"></div>
         </div>
       </header>
 
@@ -1284,8 +1315,8 @@
     </div>
   </div>
 
-  <!-- Mobile Bottom Navigation -->
-  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-4">
+  <!-- Mobile Bottom Navigation (below sidebar overlay so menu locks chrome) -->
+  <nav id="mobileBottomNav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-4">
     <button type="button" data-nav="home" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold cursor-pointer">
       <i data-lucide="home" class="w-4 h-4"></i>
       <span>Trang chủ</span>
@@ -1304,8 +1335,8 @@
     </button>
   </nav>
 
-  <!-- Floating CSKH Support Button & Popup (Exact style from screenshot & home) -->
-  <div class="fixed bottom-18 lg:bottom-6 right-5 z-40 flex flex-col items-end gap-2">
+  <!-- Floating CSKH Support Button & Popup -->
+  <div class="fixed bottom-20 lg:bottom-6 right-4 z-[35] flex flex-col items-end gap-2">
     <div id="supportPopup" class="hidden w-80 max-w-[calc(100vw-32px)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden animate-fade-up">
       <div class="p-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white flex items-center justify-between">
         <div>
@@ -1345,22 +1376,22 @@
   </div>
 
   <!-- Generic Modal (Platform Services / Recharge / Free Tools / Forgot Password) -->
-  <div id="appModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden animate-fade-up">
-      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+  <div id="appModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3 sm:p-4">
+    <div class="modal-sheet bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden animate-fade-up">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
         <h3 id="appModalTitle" class="font-extrabold text-base text-slate-900 dark:text-white">Chi tiết</h3>
         <button id="closeAppModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <div id="appModalBody" class="p-5 text-sm text-slate-600 dark:text-slate-300 max-h-[70vh] overflow-y-auto space-y-3"></div>
-      <div id="appModalFooter" class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200/80 dark:border-slate-700 flex justify-end gap-2"></div>
+      <div id="appModalBody" class="modal-sheet-body p-5 text-sm text-slate-600 dark:text-slate-300 space-y-3"></div>
+      <div id="appModalFooter" class="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200/80 dark:border-slate-700 flex justify-end gap-2 shrink-0"></div>
     </div>
   </div>
 
   <!-- Global Search Modal -->
-  <div id="searchModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden animate-fade-up">
+  <div id="searchModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3 sm:p-4">
+    <div class="modal-sheet bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden animate-fade-up">
       <div class="p-3.5 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2.5">
         <i data-lucide="search" class="w-5 h-5 text-blue-600 shrink-0"></i>
         <input id="globalSearchInput" type="text" placeholder="Nhập tên dịch vụ (vd: Tăng Like, View 4000H, TikTok, VPS GPU)..."
@@ -1374,19 +1405,19 @@
   </div>
 
   <!-- ==================== MODAL 1: ĐĂNG NHẬP / ĐĂNG KÝ (#authDialogModal) ==================== -->
-  <div id="authDialogModal" data-dialog-backdrop class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-md overflow-hidden animate-fade-up">
-      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center">
+  <div id="authDialogModal" data-dialog-backdrop class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
+    <div class="modal-sheet bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-md overflow-hidden animate-fade-up">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
             <i data-lucide="user-check" class="w-4 h-4"></i>
           </span>
-          <h3 class="font-extrabold text-base text-slate-900 dark:text-white">Tài khoản Nhật Tinh Ngao</h3>
+          <h3 class="font-extrabold text-base text-slate-900 dark:text-white truncate">Tài khoản Nhật Tinh Ngao</h3>
         </div>
-        <button type="button" data-close-dialog="authDialogModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" aria-label="Đóng">✕</button>
+        <button type="button" data-close-dialog="authDialogModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0" aria-label="Đóng">✕</button>
       </div>
 
-      <div class="p-5 space-y-4">
+      <div class="modal-sheet-body p-5 space-y-4">
         <!-- Tab Switcher -->
         <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
           <button type="button" data-modal-auth-tab="login" class="modal-auth-tab py-2 rounded-lg text-xs font-extrabold bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer">Đăng nhập</button>
@@ -1482,22 +1513,22 @@
   </div>
 
   <!-- ==================== MODAL 2: NẠP TIỀN & KHUYẾN MÃI THEO MỐC (#rechargeDialogModal) ==================== -->
-  <div id="rechargeDialogModal" data-dialog-backdrop class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden animate-fade-up">
-      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+  <div id="rechargeDialogModal" data-dialog-backdrop class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
+    <div class="modal-sheet bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden animate-fade-up">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <i data-lucide="wallet" class="w-4 h-4"></i>
           </span>
-          <div>
+          <div class="min-w-0">
             <h3 class="font-extrabold text-base text-slate-900 dark:text-white">Nạp tiền vào tài khoản</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Tự động tính thưởng mốc ≥3M (+3%), ≥4.8M (+4%), ≥10M (+8%)</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Tự động tính thưởng mốc ≥3M (+3%), ≥4.8M (+4%), ≥10M (+8%)</p>
           </div>
         </div>
-        <button type="button" data-close-dialog="rechargeDialogModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" aria-label="Đóng">✕</button>
+        <button type="button" data-close-dialog="rechargeDialogModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0" aria-label="Đóng">✕</button>
       </div>
 
-      <form id="rechargeDialogForm" novalidate class="p-5 space-y-4">
+      <form id="rechargeDialogForm" novalidate class="modal-sheet-body p-5 space-y-4">
         <!-- Quick Amount Presets -->
         <div class="space-y-1.5">
           <label class="text-xs font-bold text-slate-700 dark:text-slate-200">Chọn nhanh mệnh giá nạp</label>
@@ -1554,22 +1585,22 @@
   </div>
 
   <!-- ==================== MODAL 3: TẠO ĐƠN DỊCH VỤ MỚI (#createOrderDialogModal) ==================== -->
-  <div id="createOrderDialogModal" data-dialog-backdrop class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden animate-fade-up">
-      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+  <div id="createOrderDialogModal" data-dialog-backdrop class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
+    <div class="modal-sheet bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden animate-fade-up">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-8 h-8 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
             <i data-lucide="plus-circle" class="w-4 h-4"></i>
           </span>
-          <div>
+          <div class="min-w-0">
             <h3 class="font-extrabold text-base text-slate-900 dark:text-white">Tạo đơn dịch vụ mới</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Tự động áp dụng chiết khấu cấp bậc & kiểm duyệt AI</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Tự động áp dụng chiết khấu cấp bậc & kiểm duyệt AI</p>
           </div>
         </div>
-        <button type="button" data-close-dialog="createOrderDialogModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" aria-label="Đóng">✕</button>
+        <button type="button" data-close-dialog="createOrderDialogModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0" aria-label="Đóng">✕</button>
       </div>
 
-      <form id="createOrderDialogForm" novalidate class="p-5 space-y-3.5">
+      <form id="createOrderDialogForm" novalidate class="modal-sheet-body p-5 space-y-3.5">
         <div class="space-y-1">
           <label for="coServiceSel" class="text-xs font-bold text-slate-700 dark:text-slate-200">Chọn dịch vụ</label>
           <select id="coServiceSel" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs sm:text-sm font-semibold outline-none focus:border-indigo-500 cursor-pointer"></select>
@@ -2642,21 +2673,56 @@
       }
     }
 
+    // ================= SCROLL / INTERACTION LOCK =================
+    let scrollLockCount = 0;
+    function lockPageScroll() {
+      if (scrollLockCount === 0) {
+        const y = window.scrollY || document.documentElement.scrollTop || 0;
+        document.documentElement.style.setProperty('--scroll-lock-y', `-${y}px`);
+        document.body.dataset.scrollY = String(y);
+        document.documentElement.classList.add('scroll-locked');
+        document.body.classList.add('scroll-locked');
+      }
+      scrollLockCount += 1;
+    }
+    function unlockPageScroll() {
+      scrollLockCount = Math.max(0, scrollLockCount - 1);
+      if (scrollLockCount > 0) return;
+      const y = Number(document.body.dataset.scrollY || 0);
+      document.documentElement.classList.remove('scroll-locked');
+      document.body.classList.remove('scroll-locked');
+      document.documentElement.style.removeProperty('--scroll-lock-y');
+      delete document.body.dataset.scrollY;
+      window.scrollTo(0, y);
+    }
+    function isAnyOverlayOpen() {
+      return !document.getElementById('sidebarOverlay').classList.contains('hidden')
+        || !document.getElementById('appModal').classList.contains('hidden')
+        || !document.getElementById('searchModal').classList.contains('hidden')
+        || !document.getElementById('authDialogModal').classList.contains('hidden')
+        || !document.getElementById('rechargeDialogModal').classList.contains('hidden')
+        || !document.getElementById('createOrderDialogModal').classList.contains('hidden');
+    }
+
     // ================= GENERIC MODAL =================
     function openModal(title, bodyHtml, footerHtml = '') {
       document.getElementById('appModalTitle').textContent = title;
       document.getElementById('appModalBody').innerHTML = bodyHtml;
       document.getElementById('appModalFooter').innerHTML = footerHtml || `<button type="button" data-close-modal class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold cursor-pointer">Đóng</button>`;
       const m = document.getElementById('appModal');
+      const wasHidden = m.classList.contains('hidden');
       m.classList.remove('hidden');
       m.classList.add('flex');
+      if (wasHidden) lockPageScroll();
       lucide.createIcons();
     }
 
     function closeModal() {
       const m = document.getElementById('appModal');
+      if (m.classList.contains('hidden')) return;
       m.classList.add('hidden');
       m.classList.remove('flex');
+      unlockPageScroll();
     }
 
     // ================= INITIALIZE & LISTENERS =================
@@ -2724,11 +2790,27 @@
       // Mobile Sidebar Drawer
       const sidebar = document.getElementById('sidebar');
       const overlay = document.getElementById('sidebarOverlay');
-      const openSb = () => { sidebar.classList.remove('-translate-x-full'); overlay.classList.remove('hidden'); };
-      const closeSb = () => { sidebar.classList.add('-translate-x-full'); overlay.classList.add('hidden'); };
-      document.getElementById('openSidebarBtn').addEventListener('click', openSb);
+      const openSidebarBtn = document.getElementById('openSidebarBtn');
+      const openSb = () => {
+        const wasClosed = sidebar.classList.contains('-translate-x-full');
+        sidebar.classList.remove('-translate-x-full');
+        overlay.classList.remove('hidden');
+        overlay.setAttribute('aria-hidden', 'false');
+        openSidebarBtn.setAttribute('aria-expanded', 'true');
+        if (wasClosed) lockPageScroll();
+      };
+      const closeSb = () => {
+        const wasOpen = !sidebar.classList.contains('-translate-x-full');
+        sidebar.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+        overlay.setAttribute('aria-hidden', 'true');
+        openSidebarBtn.setAttribute('aria-expanded', 'false');
+        if (wasOpen) unlockPageScroll();
+      };
+      openSidebarBtn.addEventListener('click', openSb);
       document.getElementById('closeSidebarBtn').addEventListener('click', closeSb);
       overlay.addEventListener('click', closeSb);
+      overlay.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
       // Dismiss top notice
       document.getElementById('dismissNoticeBtn').addEventListener('click', () => {
@@ -2982,15 +3064,20 @@
       }
 
       document.getElementById('openSearchModalBtn').addEventListener('click', () => {
+        const wasHidden = searchModal.classList.contains('hidden');
         searchModal.classList.remove('hidden');
         searchModal.classList.add('flex');
+        if (wasHidden) lockPageScroll();
+        if (window.innerWidth < 1024) closeSb();
         globalSearchInput.value = '';
         renderGlobalSearch('');
         setTimeout(() => globalSearchInput.focus(), 50);
       });
       document.getElementById('closeSearchModalBtn').addEventListener('click', () => {
+        if (searchModal.classList.contains('hidden')) return;
         searchModal.classList.add('hidden');
         searchModal.classList.remove('flex');
+        unlockPageScroll();
       });
       globalSearchInput.addEventListener('input', e => renderGlobalSearch(e.target.value));
 
@@ -2999,8 +3086,10 @@
       document.getElementById('appModal').addEventListener('click', e => { if (e.target.id === 'appModal') closeModal(); });
       searchModal.addEventListener('click', e => {
         if (e.target.id === 'searchModal') {
+          if (searchModal.classList.contains('hidden')) return;
           searchModal.classList.add('hidden');
           searchModal.classList.remove('flex');
+          unlockPageScroll();
         }
       });
 
@@ -3550,24 +3639,20 @@
         const topArea = document.getElementById('topbarAuthArea');
         if (state.user.isLoggedIn) {
           topArea.innerHTML = `
-            <div class="px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200/70 dark:border-blue-800/60 flex items-center gap-1.5 text-xs">
-              <span class="font-bold text-slate-700 dark:text-slate-200 max-w-[90px] truncate">${state.user.username}</span>
-              <span class="text-slate-300 dark:text-slate-600">•</span>
-              <strong class="font-extrabold text-blue-600 dark:text-blue-400 whitespace-nowrap">${convertMoney(state.user.balance)}</strong>
-            </div>
-            <button type="button" data-open-modal="recharge" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer whitespace-nowrap">
-              Nạp tiền
+            <button type="button" data-open-modal="recharge" class="px-2 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200/70 dark:border-blue-800/60 flex items-center gap-1 text-xs cursor-pointer shrink-0 max-w-[42vw] sm:max-w-none">
+              <strong class="font-extrabold text-blue-600 dark:text-blue-400 truncate">${convertMoney(state.user.balance)}</strong>
+              <span class="hidden xs:inline sm:inline px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold shrink-0">Nạp</span>
             </button>
-            <button type="button" data-action="do-logout" class="px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800/70 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition cursor-pointer whitespace-nowrap">
+            <button type="button" data-action="do-logout" class="hidden sm:inline-flex px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800/70 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold transition cursor-pointer whitespace-nowrap">
               Đăng xuất
             </button>
           `;
         } else {
           topArea.innerHTML = `
-            <button type="button" data-open-auth-modal="login" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+            <button type="button" data-open-auth-modal="login" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer shrink-0">
               Đăng nhập
             </button>
-            <button type="button" data-open-auth-modal="register" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer">
+            <button type="button" data-open-auth-modal="register" class="px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer shrink-0">
               Đăng ký
             </button>
           `;
@@ -3797,16 +3882,20 @@
         // Clear premature validation state when opening modal
         el.querySelectorAll('.is-touched, .field-error').forEach(inp => inp.classList.remove('is-touched', 'field-error'));
         el.querySelectorAll('[id$="Err"], #coViolationAlert').forEach(err => { err.classList.add('hidden'); err.textContent = ''; });
+        const wasHidden = el.classList.contains('hidden');
         el.classList.remove('hidden');
         el.classList.add('flex');
+        if (wasHidden) lockPageScroll();
+        if (window.innerWidth < 1024) closeSb();
         lucide.createIcons();
       }
 
       function closeDialogById(id) {
         const el = document.getElementById(id);
-        if (!el) return;
+        if (!el || el.classList.contains('hidden')) return;
         el.classList.add('hidden');
         el.classList.remove('flex');
+        unlockPageScroll();
       }
 
       function switchModalAuthTab(tab) {
@@ -4450,13 +4539,25 @@
         }
       });
 
-      // Close any open modal on Escape key
+      // Close any open modal / drawer on Escape key
       document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') {
-          ['authDialogModal', 'rechargeDialogModal', 'createOrderDialogModal'].forEach(closeDialogById);
-          closeModal();
+        if (e.key !== 'Escape') return;
+        ['authDialogModal', 'rechargeDialogModal', 'createOrderDialogModal'].forEach(closeDialogById);
+        closeModal();
+        if (!searchModal.classList.contains('hidden')) {
           searchModal.classList.add('hidden');
           searchModal.classList.remove('flex');
+          unlockPageScroll();
+        }
+        if (window.innerWidth < 1024) closeSb();
+        document.getElementById('supportPopup').classList.add('hidden');
+        notifyDropdown.classList.add('hidden');
+      });
+
+      // Keep body scroll unlocked if overlays somehow closed without unlock
+      window.addEventListener('resize', () => {
+        if (window.innerWidth >= 1024 && !sidebar.classList.contains('-translate-x-full')) {
+          closeSb();
         }
       });
     });
