@@ -9,7 +9,7 @@ const { buildSeedServices } = require('./seed/services');
 const ROOT = path.join(__dirname, '..');
 const SQLITE_PATH = process.env.SQLITE_PATH
   ? path.resolve(ROOT, process.env.SQLITE_PATH)
-  : path.join(ROOT, 'data', 'nhattinhngao.sqlite');
+  : path.join(ROOT, 'var', 'nhattinhngao.sqlite');
 
 let db;
 

@@ -12,8 +12,9 @@ npm start
 
 Mở http://localhost:3000
 
-Trước khi `npm start`, đặt `JWT_SECRET` (≥ 32 ký tự ngẫu nhiên) trong `.env`.  
-Admin (tuỳ chọn): đặt `SEED_ADMIN_USERNAME` + `SEED_ADMIN_PASSWORD` (≥ 12 ký tự) rồi xoá DB / `npm run seed` — mật khẩu không được ghi trong repo.
+`JWT_SECRET` nên đặt ≥ 32 ký tự trong `.env`; nếu trống server tự tạo file riêng trong `var/` (không phục vụ qua HTTP).  
+Admin (tuỳ chọn): đặt `SEED_ADMIN_USERNAME` + `SEED_ADMIN_PASSWORD` (≥ 12 ký tự) rồi `npm run seed` — mật khẩu không ghi trong repo.  
+Static chỉ phục vụ `index.html` / `tang-like.html` / `js/` / `assets/` — không mở DB hay mã nguồn.
 
 `SMM_MOCK_MODE=true` (mặc định trong `.env`) giả lập SMM API V2 để test đủ luồng mà không cần API Key nguồn sỉ.  
 `ALLOW_DEMO_TOPUP` mặc định `false` và bị tắt khi `NODE_ENV=production`.

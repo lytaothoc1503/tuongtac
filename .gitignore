@@ -13,6 +13,7 @@ node_modules/
 *.sqlite3
 *.db
 data/
+var/
 .npm/
 npm-debug.log*
 .cursor/

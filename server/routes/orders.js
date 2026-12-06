@@ -206,13 +206,20 @@ router.post('/:code/cancel', authRequired, async (req, res) => {
     }
   }
 
-  d.transaction(() => {
-    d.prepare("UPDATE orders SET status = 'Đã hủy' WHERE id = ?").run(order.id);
+  const refunded = d.transaction(() => {
+    const updated = d.prepare("UPDATE orders SET status = 'Đã hủy' WHERE id = ? AND status = 'Đang chạy'")
+      .run(order.id);
+    if (!updated.changes) return 0;
     d.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(order.total_cost, req.user.id);
+    return Number(order.total_cost);
   })();
 
+  if (!refunded) {
+    return res.status(400).json({ ok: false, error: 'Chỉ hủy được đơn đang chạy' });
+  }
+
   const bal = d.prepare('SELECT balance FROM users WHERE id = ?').get(req.user.id).balance;
-  res.json({ ok: true, refunded: Number(order.total_cost), balance: Number(bal) });
+  res.json({ ok: true, refunded, balance: Number(bal) });
 });
 
 router.post('/:code/refill', authRequired, async (req, res) => {

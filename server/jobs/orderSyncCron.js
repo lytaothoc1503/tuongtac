@@ -66,22 +66,24 @@ async function syncOnce() {
         d.prepare("UPDATE orders SET status = 'Hoàn thành', start_count = ?, remains = 0 WHERE id = ?")
           .run(startCount, order.id);
       } else if (mapped === 'Đã hủy') {
-        if (order.status !== 'Đã hủy') {
-          d.prepare("UPDATE orders SET status = 'Đã hủy', start_count = ?, remains = ? WHERE id = ?")
-            .run(startCount, remains == null ? order.quantity : remains, order.id);
+        const canceled = d.prepare(`
+          UPDATE orders SET status = 'Đã hủy', start_count = ?, remains = ?
+          WHERE id = ? AND status IN ('Đang chạy', 'Đang bảo hành')
+        `).run(startCount, remains == null ? order.quantity : remains, order.id);
+        if (canceled.changes) {
           d.prepare('UPDATE users SET balance = balance + ? WHERE id = ?')
             .run(order.total_cost, order.user_id);
         }
       } else if (mapped === 'Partial') {
         const rem = Math.max(0, Number(remains) || 0);
-        const doneQty = Math.max(0, order.quantity - rem);
         const refund = Math.round((order.total_cost * rem) / Math.max(1, order.quantity));
-        d.prepare("UPDATE orders SET status = 'Hoàn thành', start_count = ?, remains = ? WHERE id = ?")
-          .run(startCount, rem, order.id);
-        if (refund > 0) {
+        const partialed = d.prepare(`
+          UPDATE orders SET status = 'Hoàn thành', start_count = ?, remains = ?
+          WHERE id = ? AND status IN ('Đang chạy', 'Đang bảo hành')
+        `).run(startCount, rem, order.id);
+        if (partialed.changes && refund > 0) {
           d.prepare('UPDATE users SET balance = balance + ? WHERE id = ?').run(refund, order.user_id);
         }
-        void doneQty;
       } else {
         d.prepare('UPDATE orders SET start_count = ?, remains = ? WHERE id = ?')
           .run(startCount, remains == null ? order.remains : remains, order.id);
