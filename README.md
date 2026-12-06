@@ -12,12 +12,11 @@ npm start
 
 Mở http://localhost:3000
 
-Tài khoản admin demo (seed sẵn):
+Trước khi `npm start`, đặt `JWT_SECRET` (≥ 32 ký tự ngẫu nhiên) trong `.env`.  
+Admin (tuỳ chọn): đặt `SEED_ADMIN_USERNAME` + `SEED_ADMIN_PASSWORD` (≥ 12 ký tự) rồi xoá DB / `npm run seed` — mật khẩu không được ghi trong repo.
 
-- Username: `phatloc89`
-- Password: `demo123456`
-
-`SMM_MOCK_MODE=true` (mặc định trong `.env`) giả lập SMM API V2 để test đủ luồng mà không cần API Key nguồn sỉ.
+`SMM_MOCK_MODE=true` (mặc định trong `.env`) giả lập SMM API V2 để test đủ luồng mà không cần API Key nguồn sỉ.  
+`ALLOW_DEMO_TOPUP` mặc định `false` và bị tắt khi `NODE_ENV=production`.
 
 ## Scripts
 

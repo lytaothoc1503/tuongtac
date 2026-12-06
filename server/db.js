@@ -162,10 +162,44 @@ function genApiKey() {
   return 'ntn_' + crypto.randomBytes(24).toString('hex');
 }
 
+function trySeedAdmin(d) {
+  const username = String(process.env.SEED_ADMIN_USERNAME || '').trim();
+  const password = String(process.env.SEED_ADMIN_PASSWORD || '');
+  const email = String(process.env.SEED_ADMIN_EMAIL || '').trim()
+    || (username ? `${username}@localhost` : '');
+
+  if (!username || !password) {
+    return { created: false, reason: 'skipped' };
+  }
+  if (password.length < 12) {
+    console.warn('SEED_ADMIN_PASSWORD bị bỏ qua: cần tối thiểu 12 ký tự.');
+    return { created: false, reason: 'weak_password' };
+  }
+  if (d.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE').get(username)) {
+    return { created: false, reason: 'exists' };
+  }
+
+  const signupBonus = Number(process.env.SIGNUP_TRIAL_BONUS || 50000);
+  const info = d.prepare(`
+    INSERT INTO users (username, email, password_hash, balance, monthly_deposit, api_key, is_admin)
+    VALUES (?, ?, ?, ?, 0, ?, 1)
+  `).run(
+    username,
+    email,
+    bcrypt.hashSync(password, 10),
+    signupBonus,
+    genApiKey()
+  );
+  return { created: true, adminId: info.lastInsertRowid, username };
+}
+
 function seedIfEmpty() {
   const d = getDb();
-  const userCount = d.prepare('SELECT COUNT(*) AS c FROM users').get().c;
-  if (userCount > 0) return { seeded: false };
+  const serviceCount = d.prepare('SELECT COUNT(*) AS c FROM services').get().c;
+  if (serviceCount > 0) {
+    const adminSeed = trySeedAdmin(d);
+    return { seeded: false, adminSeed };
+  }
 
   const signupBonus = Number(process.env.SIGNUP_TRIAL_BONUS || 50000);
   const mockMode = String(process.env.SMM_MOCK_MODE || 'true') !== 'false';
@@ -182,20 +216,6 @@ function seedIfEmpty() {
     'active'
   );
   const providerId = providerInfo.lastInsertRowid;
-
-  const adminHash = bcrypt.hashSync('demo123456', 10);
-  const adminKey = genApiKey();
-  const admin = d.prepare(`
-    INSERT INTO users (username, email, password_hash, balance, monthly_deposit, api_key, is_admin)
-    VALUES (?, ?, ?, ?, ?, ?, 1)
-  `).run(
-    'phatloc89',
-    'phatloc89@nhattinhngao.com',
-    adminHash,
-    1850000,
-    3200000,
-    adminKey
-  );
 
   const services = buildSeedServices();
   const insertSv = d.prepare(`
@@ -248,9 +268,11 @@ function seedIfEmpty() {
   });
   tx();
 
+  const adminSeed = trySeedAdmin(d);
+
   return {
     seeded: true,
-    adminId: admin.lastInsertRowid,
+    adminSeed,
     signupBonus,
     serviceCount: services.length
   };
@@ -269,8 +291,11 @@ function resetAndSeed() {
     db = null;
   }
   const result = initDb();
-  console.log('Database reset & seeded:', result);
-  console.log('Admin demo: phatloc89 / demo123456');
+  console.log('Database reset & seeded:', {
+    seeded: result.seeded,
+    serviceCount: result.serviceCount,
+    adminCreated: !!(result.adminSeed && result.adminSeed.created)
+  });
 }
 
 module.exports = {

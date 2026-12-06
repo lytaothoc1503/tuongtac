@@ -10,6 +10,7 @@ const dotenv = require('dotenv');
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
 const { initDb } = require('./db');
+const { assertJwtSecret } = require('./middleware/auth');
 const { startOrderSyncCron } = require('./jobs/orderSyncCron');
 
 const authRoutes = require('./routes/auth');
@@ -77,6 +78,7 @@ app.get('*', (req, res, next) => {
   res.sendFile(path.join(ROOT, 'index.html'));
 });
 
+assertJwtSecret();
 const seedInfo = initDb();
 startOrderSyncCron();
 
@@ -84,6 +86,9 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`Nhật Tinh Ngao server listening on http://0.0.0.0:${PORT}`);
   console.log(`SMM_MOCK_MODE=${process.env.SMM_MOCK_MODE}`);
   if (seedInfo && seedInfo.seeded) {
-    console.log(`Seeded ${seedInfo.serviceCount} services. Admin: phatloc89 / demo123456`);
+    console.log(`Seeded ${seedInfo.serviceCount} services.`);
+  }
+  if (seedInfo && seedInfo.adminSeed && seedInfo.adminSeed.created) {
+    console.log('Admin account created from SEED_ADMIN_* env (password not logged).');
   }
 });

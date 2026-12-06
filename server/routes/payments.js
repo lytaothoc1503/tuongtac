@@ -88,7 +88,9 @@ router.get('/deposits', authRequired, (req, res) => {
 });
 
 router.post('/demo-topup', authRequired, (req, res) => {
-  if (String(process.env.ALLOW_DEMO_TOPUP || 'false') !== 'true') {
+  const demoEnabled = String(process.env.ALLOW_DEMO_TOPUP || 'false') === 'true';
+  const isProd = String(process.env.NODE_ENV || '').toLowerCase() === 'production';
+  if (!demoEnabled || isProd) {
     return res.status(403).json({ ok: false, error: 'Demo topup bị tắt' });
   }
   const amount = Math.round(Number(req.body.amount) || 0);

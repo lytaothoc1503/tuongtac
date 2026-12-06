@@ -3,8 +3,27 @@
 const jwt = require('jsonwebtoken');
 const { getDb } = require('../db');
 
+const WEAK_JWT_SECRETS = new Set([
+  '',
+  'dev_secret_change_me',
+  'doi_thanh_chuoi_bi_mat_dai_toi_thieu_32_ky_tu',
+  'change_me',
+  'secret',
+  'jwt_secret'
+]);
+
+function assertJwtSecret() {
+  const secret = String(process.env.JWT_SECRET || '').trim();
+  if (!secret || secret.length < 32 || WEAK_JWT_SECRETS.has(secret)) {
+    throw new Error(
+      'JWT_SECRET phải được đặt trong môi trường (tối thiểu 32 ký tự, không dùng giá trị mẫu).'
+    );
+  }
+  return secret;
+}
+
 function getJwtSecret() {
-  return process.env.JWT_SECRET || 'dev_secret_change_me';
+  return assertJwtSecret();
 }
 
 function signToken(user) {
@@ -72,6 +91,7 @@ function publicUser(user) {
 }
 
 module.exports = {
+  assertJwtSecret,
   signToken,
   authRequired,
   adminRequired,
